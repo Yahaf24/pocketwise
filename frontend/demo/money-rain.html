@@ -34,6 +34,9 @@
   .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
   .seg button[aria-pressed="false"] { background: transparent; color: var(--accent); }
   #message { font-weight: 700; color: var(--accent); min-height: 1.5em; }
+  .check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+  .check input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
+  .check input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -51,6 +54,13 @@
         <button type="button" id="cur-usd" data-cur="USD" aria-pressed="false">$</button>
       </div>
     </div>
+    <div class="row">
+      <label class="check" for="celebrations">
+        <input type="checkbox" id="celebrations" checked>
+        <span>הצגת אנימציית חגיגה (גשם כסף)</span>
+      </label>
+    </div>
+    <p class="muted" id="setting-note">ההגדרה נשמרת בדפדפן הזה. גם כשהאנימציה כבויה, הודעת ההצלחה מופיעה.</p>
   </div>
 
   <div class="card">
@@ -68,6 +78,16 @@
 </main>
 
 <script type="module">
+  import { moneyRain, shouldCelebrate, celebrationsEnabled, setCelebrationsEnabled } from "../js/money-rain.js";
+
+  const toggle = document.getElementById("celebrations");
+  toggle.checked = celebrationsEnabled();
+  toggle.addEventListener("change", () => {
+    if (!setCelebrationsEnabled(toggle.checked)) {
+      document.getElementById("setting-note").textContent =
+        "לא הצלחנו לשמור את ההגדרה בדפדפן הזה. היא תפעל רק בביקור הנוכחי.";
+    }
+  });
   import { moneyRain, shouldCelebrate } from "../js/money-rain.js";
 
   let currency = "ILS";
