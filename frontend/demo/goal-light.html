@@ -78,11 +78,11 @@
 
 <script type="module">
   import { renderGoalLight } from "../js/goal-light.js";
-  import { celebrationAnimationsEnabled, setCelebrationAnimationsEnabled } from "../js/motion-settings.js";
+  import { celebrationsEnabled, setCelebrationsEnabled } from "../js/motion-settings.js";
 
   const animSwitch = document.getElementById("celebration-anim");
-  animSwitch.checked = celebrationAnimationsEnabled();
-  animSwitch.addEventListener("change", () => setCelebrationAnimationsEnabled(animSwitch.checked));
+  animSwitch.checked = celebrationsEnabled();
+  animSwitch.addEventListener("change", () => setCelebrationsEnabled(animSwitch.checked));
 
   let currency = "ILS";
   const el = document.getElementById("goal-light");

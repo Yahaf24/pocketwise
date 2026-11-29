@@ -3,9 +3,11 @@
 
 import { celebrationMotionAllowed } from "./motion-settings.js";
 
+// The on/off setting lives in motion-settings.js so the money rain, party lights and fireworks share one switch.
+export { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
+
 const SYMBOLS = { ILS: "₪", USD: "$" };
 const ACHIEVED = "already_achieved"; // status name from the engine (assess() in engine.py)
-
 /**
  * Celebrate only on the moment the goal becomes achieved, not on every page load
  * while it stays achieved.
@@ -51,7 +53,8 @@ function makePiece(symbol, isBill) {
 export function moneyRain({ currency = "ILS", pieces = 60, durationMs = 3500 } = {}) {
   const symbol = SYMBOLS[currency];
   if (!symbol) throw new Error(`Unsupported currency: ${currency}`);
-  if (!celebrationMotionAllowed()) return Promise.resolve(); // no falling motion; the screen's own message still shows
+  // No falling motion when the user turned celebrations off or prefers reduced motion; the screen's own message still shows.
+  if (!celebrationMotionAllowed()) return Promise.resolve();
 
   const layer = document.createElement("div");
   layer.setAttribute("aria-hidden", "true"); // decoration only; screen readers get the screen's text
