@@ -1,41 +1,19 @@
 // Money rain: coins and bills fall from the top of the screen to celebrate reaching the savings goal.
 // Decorative only. It never shows or changes an amount; the symbol follows the user's ₪/$ choice (D9).
 
+import { celebrationMotionAllowed } from "./motion-settings.js";
+
+// The on/off setting lives in motion-settings.js so the money rain, party lights and fireworks share one switch.
+export { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
+
 const SYMBOLS = { ILS: "₪", USD: "$" };
 const ACHIEVED = "already_achieved"; // status name from the engine (assess() in engine.py)
-const SETTING_KEY = "pocketwise.celebrations"; // "off" = the user turned celebration animations off
-
-/** True unless the user turned celebrations off. Defaults to on if storage is unavailable. */
-export function celebrationsEnabled() {
-  try {
-    return localStorage.getItem(SETTING_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-/** Save the user's choice in this browser. Returns false if it couldn't be saved (e.g. private mode). */
-export function setCelebrationsEnabled(enabled) {
-  try {
-    if (enabled) localStorage.removeItem(SETTING_KEY);
-    else localStorage.setItem(SETTING_KEY, "off");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Celebrate only on the moment the goal becomes achieved, not on every page load
  * while it stays achieved.
  */
 export function shouldCelebrate(previousStatus, newStatus) {
   return newStatus === ACHIEVED && previousStatus !== ACHIEVED;
-}
-
-function prefersReducedMotion() {
-  return typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function makePiece(symbol, isBill) {
@@ -75,8 +53,8 @@ function makePiece(symbol, isBill) {
 export function moneyRain({ currency = "ILS", pieces = 60, durationMs = 3500 } = {}) {
   const symbol = SYMBOLS[currency];
   if (!symbol) throw new Error(`Unsupported currency: ${currency}`);
-  // No falling motion when the user turned it off or prefers reduced motion; the screen's own message still shows.
-  if (!celebrationsEnabled() || prefersReducedMotion()) return Promise.resolve();
+  // No falling motion when the user turned celebrations off or prefers reduced motion; the screen's own message still shows.
+  if (!celebrationMotionAllowed()) return Promise.resolve();
 
   const layer = document.createElement("div");
   layer.setAttribute("aria-hidden", "true"); // decoration only; screen readers get the screen's text

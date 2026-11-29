@@ -73,6 +73,24 @@ Note: this narrows CLAUDE.md rule 8 ("currency switching" out of scope) to "curr
 ## D10 — Interface language (Decided 22 Nov 2026)
 The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amounts are shown inside `dir="ltr"` so `₪1,234.50` never flips.
 
+## D11 — Green light and goal celebration (Proposed, needs team confirmation)
+`goal_light(status)` in `display.py` maps the `assess()` status to a light:
+
+| Status | Light | What the user sees |
+|---|---|---|
+| Feasible | `on_track` | Steady green light, "בדרך ליעד" |
+| Already Achieved (G = 0, so S ≥ T) | `celebrate` | Flashing green light, the message "הגעת ליעד! 🎉", and a celebration: party string lights, fireworks, confetti, emoji (🎉🎊) and the money rain |
+| Not Feasible, Needs Updated Information | `off` | Neutral grey, "בואו נבדוק יחד את האפשרויות" |
+
+- An unknown status raises `ValueError`.
+- Display only: it never changes amounts, the fingerprint (D5) or a confirmed plan (D6).
+- No red state. A goal that hasn't been reached yet is not shown as a failure (CLAUDE.md rule 9).
+- The celebration plays only on the change to Already Achieved (`shouldCelebrate`, same rule as the money rain), lasts about 5.5 seconds and never blocks clicks.
+- With `prefers-reduced-motion`, only the message and a steady green light are shown.
+- **In-app setting "אנימציות חגיגה"** (default on): the user can turn the moving effects off even when the operating system's reduce-motion is not on. Stored in LocalStorage (`pocketwise.celebrations` = "off", the same key as the money rain setting from PR #11, so there is one switch for all effects). When off, the result is the same as reduced motion: the message and a steady green light, no lights, fireworks, confetti, emoji or money rain. All effects check `celebrationMotionAllowed()` in `frontend/js/motion-settings.js`.
+- Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/js/motion-settings.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
+
 ## Open
 - D9 needs team confirmation.
+- D11 needs team confirmation.
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).

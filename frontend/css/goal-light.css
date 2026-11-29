@@ -1,0 +1,105 @@
+/* PocketWise goal light (D11). Used by frontend/js/goal-light.js. Colors follow the app palette (accent #1F6B57 / #7FD1B9). */
+:root {
+  --pw-green: #1F6B57;
+  --pw-green-glow: rgba(31, 107, 87, 0.35);
+  --pw-neutral: #9AA7A5;
+  --pw-light-fg: #13213A;
+  --pw-light-bg: #E2F0EA;
+  --pw-banner-bg: #FFFDF8;
+  --pw-banner-fg: #13213A;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pw-green: #7FD1B9;
+    --pw-green-glow: rgba(127, 209, 185, 0.45);
+    --pw-neutral: #6F807D;
+    --pw-light-fg: #EEF1F6;
+    --pw-light-bg: #1C3D36;
+    --pw-banner-bg: #17243A;
+    --pw-banner-fg: #EEF1F6;
+  }
+}
+
+.pw-goal-light {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  width: max-content;
+  max-width: 100%;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--pw-light-fg);
+  background: transparent;
+  border: 1px solid var(--pw-neutral);
+}
+.pw-goal-light__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--pw-neutral);
+  flex: 0 0 auto;
+}
+
+/* steady green: on track */
+.pw-goal-light--on_track { border-color: var(--pw-green); background: var(--pw-light-bg); }
+.pw-goal-light--on_track .pw-goal-light__dot {
+  background: var(--pw-green);
+  box-shadow: 0 0 0 4px var(--pw-green-glow);
+}
+
+/* flashing green: goal reached */
+.pw-goal-light--celebrate { border-color: var(--pw-green); background: var(--pw-light-bg); }
+.pw-goal-light--celebrate .pw-goal-light__dot {
+  background: var(--pw-green);
+  animation: pw-flash 0.9s ease-in-out infinite;
+}
+@keyframes pw-flash {
+  0%, 100% { box-shadow: 0 0 0 0 var(--pw-green-glow); transform: scale(1); }
+  50% { box-shadow: 0 0 0 12px rgba(0, 0, 0, 0); transform: scale(1.25); }
+}
+
+/* full-screen celebration layer (never blocks clicks) */
+.pw-celebration {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 999;
+}
+.pw-celebration-banner {
+  position: fixed;
+  top: calc(110px + env(safe-area-inset-top, 0px)); /* below the party lights */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1002;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 18px 28px;
+  border-radius: 18px;
+  border: 2px solid var(--pw-green);
+  background: var(--pw-banner-bg);
+  color: var(--pw-banner-fg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  text-align: center;
+  animation: pw-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  max-width: calc(100vw - 32px);
+}
+.pw-celebration-banner strong { font-size: 1.6rem; color: var(--pw-green); }
+.pw-celebration-banner__emoji { font-size: 2rem; }
+.pw-celebration-banner--out { animation: pw-out 0.6s ease-in both; }
+@keyframes pw-pop { from { opacity: 0; transform: translate(-50%, -20px) scale(0.8); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes pw-out { to { opacity: 0; transform: translate(-50%, -12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-goal-light--celebrate .pw-goal-light__dot { animation: none; box-shadow: 0 0 0 4px var(--pw-green-glow); }
+  .pw-celebration-banner, .pw-celebration-banner--out { animation: none; }
+}
+
+/* In-app setting "celebration animations: off" (frontend/js/motion-settings.js): same result as reduced motion. */
+.pw-no-celebration-motion .pw-goal-light--celebrate .pw-goal-light__dot { animation: none; box-shadow: 0 0 0 4px var(--pw-green-glow); }
+.pw-no-celebration-motion .pw-celebration-banner,
+.pw-no-celebration-motion .pw-celebration-banner--out { animation: none; }
