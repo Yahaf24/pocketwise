@@ -25,7 +25,6 @@ backend/pocketwise_engine/   calculation engine: engine.py (assess, alternatives
                              display.py (format_money: ₪/$ symbol, display only)
 frontend/js/money-rain.js    decorative "money rain" when the goal becomes Already Achieved (shouldCelebrate, moneyRain);
                              user can turn it off, saved in localStorage (celebrationsEnabled, setCelebrationsEnabled)
-frontend/js/money-rain.js    decorative "money rain" when the goal becomes Already Achieved (shouldCelebrate, moneyRain)
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
 tests/                       pytest tests; tests/vectors.json = shared test cases (also for future JS mirror)
 docs/DECISIONS.md            calculation rules + open decisions
