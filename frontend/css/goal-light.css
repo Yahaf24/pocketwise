@@ -1,22 +1,22 @@
-/* PocketWise goal light (D10). Uses only these tokens; override them in the app theme. */
+/* PocketWise goal light (D11). Used by frontend/js/goal-light.js. Colors follow the app palette (accent #1F6B57 / #7FD1B9). */
 :root {
-  --pw-green: #1E9E5E;
-  --pw-green-glow: rgba(43, 182, 115, 0.45);
+  --pw-green: #1F6B57;
+  --pw-green-glow: rgba(31, 107, 87, 0.35);
   --pw-neutral: #9AA7A5;
-  --pw-light-fg: #16302A;
-  --pw-light-bg: #EAF7F0;
-  --pw-banner-bg: #FFFFFF;
-  --pw-banner-fg: #16302A;
+  --pw-light-fg: #13213A;
+  --pw-light-bg: #E2F0EA;
+  --pw-banner-bg: #FFFDF8;
+  --pw-banner-fg: #13213A;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --pw-green: #3DDC8A;
-    --pw-green-glow: rgba(61, 220, 138, 0.5);
+    --pw-green: #7FD1B9;
+    --pw-green-glow: rgba(127, 209, 185, 0.45);
     --pw-neutral: #6F807D;
-    --pw-light-fg: #E2F3EA;
-    --pw-light-bg: #12302A;
-    --pw-banner-bg: #142522;
-    --pw-banner-fg: #E2F3EA;
+    --pw-light-fg: #EEF1F6;
+    --pw-light-bg: #1C3D36;
+    --pw-banner-bg: #17243A;
+    --pw-banner-fg: #EEF1F6;
   }
 }
 
@@ -67,14 +67,14 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 9999;
+  z-index: 999;
 }
 .pw-celebration-banner {
   position: fixed;
-  top: max(24px, env(safe-area-inset-top, 0px));
+  top: calc(110px + env(safe-area-inset-top, 0px)); /* below the party lights */
   left: 50%;
   transform: translateX(-50%);
-  z-index: 10000;
+  z-index: 1002;
   display: grid;
   justify-items: center;
   gap: 4px;
