@@ -77,6 +77,7 @@ export function moneyRain({ currency = "ILS", pieces = 60, durationMs = 3500 } =
   if (!symbol) throw new Error(`Unsupported currency: ${currency}`);
   // No falling motion when the user turned it off or prefers reduced motion; the screen's own message still shows.
   if (!celebrationsEnabled() || prefersReducedMotion()) return Promise.resolve();
+  if (prefersReducedMotion()) return Promise.resolve(); // no falling motion; the screen's own message still shows
 
   const layer = document.createElement("div");
   layer.setAttribute("aria-hidden", "true"); // decoration only; screen readers get the screen's text
