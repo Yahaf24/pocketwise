@@ -7,6 +7,7 @@
 
 import { moneyRain } from "./money-rain.js";
 import { partyLights } from "./party-lights.js";
+import { celebrationMotionAllowed } from "./motion-settings.js";
 
 export const GOAL_LIGHT_LABELS = {
   off: "בואו נבדוק יחד את האפשרויות",
@@ -15,11 +16,6 @@ export const GOAL_LIGHT_LABELS = {
 };
 const CELEBRATION_MS = 5500;
 const lastLight = new WeakMap();
-
-function prefersReducedMotion() {
-  return typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 /**
  * Celebrate only on the change to "celebrate", not on every page load while the goal stays reached
@@ -80,7 +76,7 @@ const COLORS = ["#1F6B57", "#7FD1B9", "#F2C14E", "#F07A62", "#7C6CF2", "#3AA0FF"
 const EMOJI = ["🎉", "🎊", "✨", "🥳", "🎆", "💚"];
 
 function fireworks(durationMs) {
-  if (prefersReducedMotion()) return Promise.resolve();
+  if (!celebrationMotionAllowed()) return Promise.resolve();
   return new Promise((resolve) => {
     const canvas = document.createElement("canvas");
     canvas.className = "pw-celebration";

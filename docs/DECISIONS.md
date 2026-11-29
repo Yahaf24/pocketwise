@@ -87,7 +87,8 @@ The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amoun
 - No red state. A goal that hasn't been reached yet is not shown as a failure (CLAUDE.md rule 9).
 - The celebration plays only on the change to Already Achieved (`shouldCelebrate`, same rule as the money rain), lasts about 5.5 seconds and never blocks clicks.
 - With `prefers-reduced-motion`, only the message and a steady green light are shown.
-- Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
+- **In-app setting "אנימציות חגיגה"** (default on): the user can turn the moving effects off even when the operating system's reduce-motion is not on. Stored in LocalStorage (`pocketwise.settings.celebrationAnimations`). When off, the result is the same as reduced motion: the message and a steady green light, no lights, fireworks, confetti, emoji or money rain. All effects check `celebrationMotionAllowed()` in `frontend/js/motion-settings.js`.
+- Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/js/motion-settings.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
 
 ## Open
 - D9 needs team confirmation.

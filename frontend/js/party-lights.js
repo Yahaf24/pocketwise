@@ -1,15 +1,12 @@
 // Party string lights: a string of colored bulbs drops in across the top of the screen and twinkles
 // to celebrate reaching the savings goal. Decorative only: never shows or changes an amount.
 
+import { celebrationMotionAllowed } from "./motion-settings.js";
+
 const COLORS = ["#F2C14E", "#F07A62", "#7FD1B9", "#7C6CF2", "#3AA0FF", "#FF7FB5"];
 const SWAG_WIDTH = 220; // px between two hanging points
 const BULBS_PER_SWAG = 7;
 const STYLE_ID = "pw-party-lights-style";
-
-function prefersReducedMotion() {
-  return typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 function injectStyle() {
   if (document.getElementById(STYLE_ID)) return;
@@ -77,7 +74,7 @@ function buildString(width) {
  * @param {{durationMs?: number}} options
  */
 export function partyLights({ durationMs = 5500 } = {}) {
-  if (prefersReducedMotion()) return Promise.resolve();
+  if (!celebrationMotionAllowed()) return Promise.resolve();
   injectStyle();
 
   const layer = document.createElement("div");

@@ -98,3 +98,8 @@
   .pw-goal-light--celebrate .pw-goal-light__dot { animation: none; box-shadow: 0 0 0 4px var(--pw-green-glow); }
   .pw-celebration-banner, .pw-celebration-banner--out { animation: none; }
 }
+
+/* In-app setting "celebration animations: off" (frontend/js/motion-settings.js): same result as reduced motion. */
+.pw-no-celebration-motion .pw-goal-light--celebrate .pw-goal-light__dot { animation: none; box-shadow: 0 0 0 4px var(--pw-green-glow); }
+.pw-no-celebration-motion .pw-celebration-banner,
+.pw-no-celebration-motion .pw-celebration-banner--out { animation: none; }

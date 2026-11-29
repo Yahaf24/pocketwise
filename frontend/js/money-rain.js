@@ -1,6 +1,8 @@
 // Money rain: coins and bills fall from the top of the screen to celebrate reaching the savings goal.
 // Decorative only. It never shows or changes an amount; the symbol follows the user's ₪/$ choice (D9).
 
+import { celebrationMotionAllowed } from "./motion-settings.js";
+
 const SYMBOLS = { ILS: "₪", USD: "$" };
 const ACHIEVED = "already_achieved"; // status name from the engine (assess() in engine.py)
 
@@ -10,11 +12,6 @@ const ACHIEVED = "already_achieved"; // status name from the engine (assess() in
  */
 export function shouldCelebrate(previousStatus, newStatus) {
   return newStatus === ACHIEVED && previousStatus !== ACHIEVED;
-}
-
-function prefersReducedMotion() {
-  return typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function makePiece(symbol, isBill) {
@@ -54,7 +51,7 @@ function makePiece(symbol, isBill) {
 export function moneyRain({ currency = "ILS", pieces = 60, durationMs = 3500 } = {}) {
   const symbol = SYMBOLS[currency];
   if (!symbol) throw new Error(`Unsupported currency: ${currency}`);
-  if (prefersReducedMotion()) return Promise.resolve(); // no falling motion; the screen's own message still shows
+  if (!celebrationMotionAllowed()) return Promise.resolve(); // no falling motion; the screen's own message still shows
 
   const layer = document.createElement("div");
   layer.setAttribute("aria-hidden", "true"); // decoration only; screen readers get the screen's text

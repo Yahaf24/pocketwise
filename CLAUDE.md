@@ -27,6 +27,7 @@ frontend/js/money-rain.js    decorative "money rain" when the goal becomes Alrea
 frontend/js/goal-light.js    goal light from goal_light(status) + celebration on reaching the goal (D11)
 frontend/js/party-lights.js  decorative twinkling string lights for the celebration
 frontend/css/goal-light.css  styles for the goal light and the celebration banner
+frontend/js/motion-settings.js  in-app "celebration animations" on/off (LocalStorage); every celebration effect checks celebrationMotionAllowed()
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
 tests/                       pytest tests; tests/vectors.json = shared test cases (also for future JS mirror)
 docs/DECISIONS.md            calculation rules + open decisions
