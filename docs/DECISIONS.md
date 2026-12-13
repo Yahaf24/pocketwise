@@ -90,7 +90,14 @@ The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amoun
 - **In-app setting "אנימציות חגיגה"** (default on): the user can turn the moving effects off even when the operating system's reduce-motion is not on. Stored in LocalStorage (`pocketwise.celebrations` = "off", the same key as the money rain setting from PR #11, so there is one switch for all effects). When off, the result is the same as reduced motion: the message and a steady green light, no lights, fireworks, confetti, emoji or money rain. All effects check `celebrationMotionAllowed()` in `frontend/js/motion-settings.js`.
 - Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/js/motion-settings.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
 
+## D12 — User accounts and a database (Proposed for V2, needs team agreement, not built)
+Add optional accounts (username + password) and a PostgreSQL database behind a Flask API, so a user's data is kept across browsers and devices. Full plan: `docs/V2-ACCOUNTS.md`.
+- This changes the V1 scope: CLAUDE.md rule 8 lists login/sign-up and cloud sync as out of scope. Nothing is built until the team agrees; then rule 8 and the Stack section are updated first.
+- Calculations stay in the browser (D8); money stays integer agorot in the database; guest mode (LocalStorage) keeps working.
+- Passwords are stored only as hashes; each user can read and change only their own data.
+
 ## Open
 - D9 needs team confirmation.
 - D11 needs team confirmation.
+- D12 needs team agreement, plus answers to the open questions in `docs/V2-ACCOUNTS.md`.
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).
