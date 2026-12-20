@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PocketWise – הרשמה</title>
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+<main>
+  <a class="brand" href="../index.html">PocketWise</a>
+  <h1>הרשמה</h1>
+  <div id="status" role="status" aria-live="polite" class="status"></div>
+  <p class="muted">חשבון שומר את התקציב והיעד שלכם, כך שהם זמינים בכל מכשיר. אפשר גם להמשיך בלי חשבון.</p>
+  <form id="signup-form" class="card" novalidate>
+    <label for="username">שם משתמש
+      <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="30" aria-describedby="username-hint username-error">
+      <span id="username-hint" class="hint">3 עד 30 תווים: אותיות, מספרים, נקודה, מקף או קו תחתון.</span>
+      <span id="username-error" class="field-error"></span>
+    </label>
+    <label for="email">אימייל
+      <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-error">
+      <span id="email-error" class="field-error"></span>
+    </label>
+    <label for="password">סיסמה
+      <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="password-hint password-error">
+      <span id="password-hint" class="hint">לפחות 8 תווים.</span>
+      <span id="password-error" class="field-error"></span>
+    </label>
+    <label for="password2">אימות סיסמה
+      <input id="password2" name="password2" type="password" autocomplete="new-password" required aria-describedby="password2-error">
+      <span id="password2-error" class="field-error"></span>
+    </label>
+    <button type="submit" class="primary">יצירת חשבון</button>
+  </form>
+  <div class="links"><a href="login.html">כבר יש לי חשבון</a><a href="../index.html">להמשיך כאורח</a></div>
+</main>
+<script type="module">import { initSignup } from "../js/auth-pages.js"; initSignup();</script>
+</body>
+</html>
