@@ -10,12 +10,13 @@ Calculation rules and settled decisions: `docs/DECISIONS.md` — read it before 
 - Frontend: plain HTML + CSS + JavaScript (no framework), responsive, accessible forms. UI in Hebrew, RTL (D10). Calculations run in a JS mirror of the engine, checked against `tests/vectors.json` (D8). *(not built yet)*
 - Backend: Python 3.11+, Flask. *(not built yet)*
 - Calculation engine: `backend/pocketwise_engine/` — pure Python, no Flask, no I/O. **Built and tested.**
-- Storage: browser LocalStorage only (guest mode). No database, no accounts, no Supabase in V1.
+- Storage: guest mode = browser LocalStorage (no account needed, always kept). Optional accounts (D12, added 20 Dec 2026 on branch `feature/supabase-auth`): Supabase Auth + Supabase Postgres with Row Level Security, called straight from the browser with the public anon key. Never put the service_role/secret key in `frontend/`.
 
 ## Commands
 ```bash
 pip install -r requirements.txt
-python -m pytest -q          # run all tests (must pass before any commit)
+python -m pytest -q          # run all tests (must pass before any commit); also runs the JS tests if Node is installed
+node --test tests/js         # JS tests only (accounts, storage)
 ```
 
 ## Layout
@@ -30,7 +31,13 @@ frontend/css/goal-light.css  styles for the goal light and the celebration banne
 frontend/js/motion-settings.js  one "celebration animations" on/off for all effects, saved in localStorage
                              (celebrationsEnabled, setCelebrationsEnabled; effects check celebrationMotionAllowed())
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
-tests/                       pytest tests; tests/vectors.json = shared test cases (also for future JS mirror)
+frontend/auth/               account pages: signup, login, forgot-password, reset-password, account (Hebrew RTL)
+frontend/js/auth.js          Supabase Auth wrapper (createAuth, getAuth); auth-validation.js = form checks + Hebrew errors;
+                             auth-pages.js = page logic; supabase-config.js = project URL + anon key (empty = guest only)
+frontend/js/storage.js       guest store (localStorage) and account store (Supabase); same methods, integer agorot
+frontend/css/app.css         shared styles for the account pages
+supabase/migrations/         database schema + RLS policies; supabase/tests/rls_test.sql checks RLS inside Supabase
+tests/                       pytest tests; tests/vectors.json = shared test cases (also for future JS mirror); tests/js = Node tests
 docs/DECISIONS.md            calculation rules + open decisions
 design/                      Stitch export review and design notes
 .claude/                     Claude Code agents, skills, hooks for this repo
@@ -51,7 +58,7 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 5. A rejected suggestion is not shown again unless the financial assumptions change (fingerprint) or the user asks to compare again.
 6. One active savings goal only (V1).
 7. One month-counting rule everywhere: `planning_months()` in `months.py`. Never count months another way on any screen.
-8. Out of V1 scope — do not build: login/sign-up, bank integration, multiple goals, cloud sync, push/email notifications, payments, investment advice, cost splitting with roommates, currency conversion / exchange rates. (Choosing the ₪ or $ display symbol is allowed — display only, see D9.)
+8. Out of V1 scope — do not build: bank integration, multiple goals, push/email notifications, payments, investment advice, cost splitting with roommates, currency conversion / exchange rates. (Choosing the ₪ or $ display symbol is allowed — display only, see D9. Optional accounts with Supabase are allowed — D12; guest mode must keep working, and each user may only reach their own rows through RLS.)
 9. Tone in all UI text: supportive, nonjudgmental, no financial shaming.
 10. Do not invent user research, testimonials, metrics, or claim a feature works unless it is implemented and tested.
 
@@ -66,5 +73,6 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 - Phase 1 research: done. Phase 2 Stitch design: 4 of 10 screens exported, review in `design/stitch-review.md`.
 - Phase 4 engine: implemented with tests (T01–T06, T08, T09 at engine level), plus stage-2 hardening: month edge cases, status order, alternative C boundaries, validation edges, `total_contributed()` (S = initial amount + contributions). Plus `format_money()` (₪/$, D9). 94 tests passing.
 - Decided 22 Nov 2026: D8 = calculations in the browser (JS mirror), D2 = hide ".00" on whole amounts, D10 = Hebrew RTL UI. D9 still needs team confirmation.
+- 20 Dec 2026: Supabase accounts (D12) built on `feature/supabase-auth`: pages, RLS schema, guest/account storage, tests. Needs a Supabase project before it works live; Dania and Nahla still to confirm D12.
 - Next: put the spec into `docs/PRD.md`, then the JS mirror of the engine. Frontend, storage and Flask: not started.
 - 5-minute project pitch deck (English, for Ofek): https://claude.ai/artifact/HzYt1GjXKF5KT3Zq4G8JjS

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PocketWise – החשבון שלי</title>
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+<main>
+  <a class="brand" href="../index.html">PocketWise</a>
+  <h1>החשבון שלי</h1>
+  <div id="status" role="status" aria-live="polite" class="status"></div>
+  <section id="member" class="card" hidden>
+    <p>מחוברים בתור <strong id="username"></strong> (<span id="email" dir="ltr"></span>)</p>
+    <p id="summary" class="muted"></p>
+    <button id="logout" type="button" class="secondary">התנתקות</button>
+  </section>
+  <section id="guest" class="card" hidden>
+    <p>אתם משתמשים ב-PocketWise כאורח. הנתונים נשמרים רק בדפדפן הזה.</p>
+    <div class="links"><a href="login.html">התחברות</a><a href="signup.html">הרשמה</a><a href="../index.html">להמשיך כאורח</a></div>
+  </section>
+</main>
+<script type="module">import { initAccount } from "../js/auth-pages.js"; initAccount();</script>
+</body>
+</html>

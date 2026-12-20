@@ -1,6 +1,6 @@
 # V2 plan: user accounts and a database (Proposed, not built)
 
-Status: **proposal for the team** (Rahaf, Dania, Nahla). Nothing here is built yet.
+Status: **superseded in part (20 Dec 2026).** Accounts were built with **Supabase** instead of Flask + PostgreSQL; see D12 in `DECISIONS.md` and `supabase/README.md`. The security rules and data ideas below still apply.
 Until the team agrees (see D12 in `DECISIONS.md`), V1 rules stay in force: no login, LocalStorage only (CLAUDE.md rule 8).
 
 ## Why
