@@ -53,7 +53,7 @@ export async function initSignup(injected) {
   const form = $("signup-form");
   const session = await authOrGuest(form, injected);
   if (!session) return;
-  if (session.user) { location.replace("account.html"); return; }
+  if (session.user) { location.replace("../index.html"); return; }
   const { auth } = session;
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -63,7 +63,7 @@ export async function initSignup(injected) {
     busy(form, async () => {
       const r = await auth.signUp({ username: username.value, email: email.value, password: password.value });
       if (!r.ok) return say(r.message, "error");
-      location.replace("account.html");
+      location.replace("../index.html");
     });
   });
 }
@@ -72,7 +72,7 @@ export async function initLogin(injected) {
   const form = $("login-form");
   const session = await authOrGuest(form, injected);
   if (!session) return;
-  if (session.user) { location.replace("account.html"); return; }
+  if (session.user) { location.replace("../index.html"); return; }
   const { auth } = session;
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -81,7 +81,7 @@ export async function initLogin(injected) {
     busy(form, async () => {
       const r = await auth.signIn({ email: email.value, password: password.value });
       if (!r.ok) { password.value = ""; return say(r.message, "error"); }
-      location.replace("account.html");
+      location.replace("../index.html");
     });
   });
 }

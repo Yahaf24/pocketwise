@@ -1,33 +1,37 @@
-/* PocketWise shared styles for the account pages. Same palette, fonts and shapes as index.html and the demos. */
+/* PocketWise shared styles for the app and the account pages. Indigo is the app's colour; green means "on track"
+   (goal-light.css) and amber means "flexible expense", so they are not used for anything else. */
 :root {
-  --bg: #F6F5EF; --surface: #FFFDF8; --line: #DCE0D8; --ink: #13213A; --muted: #4A5568;
-  --accent: #1F6B57; --accent-soft: #E2F0EA; --error: #9B2C2C; --error-soft: #FBEAEA;
+  --bg: #F5F6FC; --surface: #FFFFFF; --line: #DDDFF0; --ink: #1E1B4B; --muted: #565B7A;
+  --accent: #4338CA; --accent-soft: #E9E8FD; --hero: #4338CA; --error: #9B2C2C; --error-soft: #FBEAEA;
+  --amber: #F2B84B; --amber-soft: #FFF1D6; --amber-ink: #6B4700;
+  --font: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #101A2C; --surface: #17243A; --line: #2A3A55; --ink: #EEF1F6; --muted: #B4C0D3;
-          --accent: #7FD1B9; --accent-soft: #1C3D36; --error: #FFB4B4; --error-soft: #3A2030; color-scheme: dark; }
+  :root { --bg: #12122B; --surface: #1C1C3D; --line: #3A3A68; --ink: #EEF0FF; --muted: #B6B9DA;
+          --accent: #A5B4FC; --accent-soft: #2A2A57; --hero: #3730A3; --error: #FFB4B4; --error-soft: #3A2030;
+          --amber-soft: #4A3510; --amber-ink: #FFDC9A; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* .card sets display:flex, which would otherwise show hidden cards */
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Nunito Sans", Arial, sans-serif;
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font);
        font-size: 16px; line-height: 1.5; padding: 32px max(16px, env(safe-area-inset-left, 0px)); }
 main { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
-h1 { font-family: Rubik, Arial, sans-serif; font-size: 26px; margin: 0; }
+h1 { font-family: var(--font); font-size: 26px; margin: 0; }
 p { margin: 0; }
 .muted { color: var(--muted); }
-.brand { font-family: Rubik, Arial, sans-serif; font-weight: 800; color: var(--accent); text-decoration: none; }
+.brand { font-family: var(--font); font-weight: 800; color: var(--accent); text-decoration: none; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px;
         display: flex; flex-direction: column; gap: 14px; }
 form { display: flex; flex-direction: column; gap: 14px; }
 label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
-input { font: 16px "Nunito Sans", Arial, sans-serif; color: var(--ink); background: var(--bg);
+input { font: 16px var(--font); color: var(--ink); background: var(--bg);
         border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-height: 44px; }
 input[type="email"], input[type="password"] { direction: ltr; text-align: right; }
 input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 input[aria-invalid="true"] { border-color: var(--error); }
 .hint { font-weight: 400; font-size: 14px; color: var(--muted); }
 .field-error { font-weight: 400; font-size: 14px; color: var(--error); min-height: 0; }
-button { font: 600 16px "Nunito Sans", Arial, sans-serif; border-radius: 999px; padding: 10px 20px; min-height: 44px;
+button { font: 600 16px var(--font); border-radius: 999px; padding: 10px 20px; min-height: 44px;
          cursor: pointer; border: 2px solid var(--accent); }
 button[disabled] { opacity: .6; cursor: progress; }
 .primary { background: var(--accent); color: var(--surface); }

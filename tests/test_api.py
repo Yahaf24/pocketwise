@@ -244,6 +244,8 @@ def test_users_only_reach_their_own_data(rahaf, new_browser, sql):
     assert dania.get("/api/expenses").json == {"expenses": []}
     assert dania.get("/api/goal").json == {"goal": None}
     assert dania.delete(f"/api/expenses/{rent_id}", json={}).status_code == 404
+    assert dania.put(f"/api/expenses/{rent_id}", json={**RENT, "amount": 1}).status_code == 404
+    assert rahaf.get("/api/expenses").json["expenses"][0]["amount"] == RENT["amount"]
     # Naming another user in the request changes nothing.
     dania.put("/api/income", json={"income": 7, "user_id": rahaf_id})
     dania.put("/api/goal", json={**GOAL, "name": "hers", "user_id": rahaf_id})
@@ -256,7 +258,8 @@ def test_users_only_reach_their_own_data(rahaf, new_browser, sql):
 
 @pytest.mark.parametrize("method, path", [
     ("GET", "income"), ("PUT", "income"), ("GET", "expenses"), ("POST", "expenses"),
-    ("DELETE", "expenses/00000000-0000-0000-0000-000000000000"), ("GET", "goal"), ("PUT", "goal"),
+    ("DELETE", "expenses/00000000-0000-0000-0000-000000000000"),
+    ("PUT", "expenses/00000000-0000-0000-0000-000000000000"), ("GET", "goal"), ("PUT", "goal"),
 ])
 def test_guests_get_no_account_data(browser, method, path):
     r = browser.open(f"/api/{path}", method=method, json={})
@@ -317,3 +320,15 @@ def test_behind_the_host_the_attempt_limit_follows_the_visitors_real_address(db_
 
     assert [wrong_login("203.0.113.5", i) for i in range(6)] == [401] * 5 + [429]
     assert wrong_login("203.0.113.6") == 401, "another visitor is not blocked"
+
+
+def test_an_expense_can_be_edited_and_keeps_its_place(rahaf):
+    first = rahaf.post("/api/expenses", json=RENT).json["expense"]
+    second = rahaf.post("/api/expenses", json={**RENT, "name": "קפה"}).json["expense"]
+    changed = {"name": "שכירות", "amount": 230050, "kind": "flexible"}
+    r = rahaf.put(f"/api/expenses/{first['id']}", json=changed)
+    assert (r.status_code, r.json) == (200, {"expense": {"id": first["id"], **changed}})
+    assert rahaf.get("/api/expenses").json["expenses"] == [{"id": first["id"], **changed}, second]
+    for bad in ({"amount": -1}, {"amount": 1.5}, {"kind": "other"}, {"name": " "}):
+        assert rahaf.put(f"/api/expenses/{first['id']}", json={**changed, **bad}).status_code == 400
+    assert rahaf.get("/api/expenses").json["expenses"][0] == {"id": first["id"], **changed}

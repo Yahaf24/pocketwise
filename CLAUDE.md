@@ -26,7 +26,8 @@ python -m app.migrate        # from backend/: create/update tables in DATABASE_U
 backend/pocketwise_engine/   calculation engine: engine.py (assess, alternatives, contributions),
                              months.py (planning_months, add_months), validation.py (parse_amount → agorot, parse_goal, ...),
                              display.py (format_money: ₪/$ symbol, display only)
-frontend/plan.html           budget and goal screen: income, expenses, goal, result, alternatives A/B/C (js/plan.js, css/plan.css)
+frontend/index.html          the app: home, budget, goal and settings screens in one page (#home, #budget, #goal, #settings;
+                             js/plan.js, css/plan.css). plan.html only sends old links here; icons and logo in img/
 frontend/js/engine.js        browser copy of the engine (D8): assess, planningMonths, parseAmount, formatMoney, goalLight
 frontend/js/money-rain.js    decorative "money rain" when the goal becomes Already Achieved (shouldCelebrate, moneyRain)
 frontend/js/goal-light.js    goal light from goal_light(status) + celebration on reaching the goal (D11)
@@ -42,7 +43,7 @@ frontend/auth/               account pages: signup, login, forgot-password (not 
 frontend/js/auth.js          talks to the server (createApi, createAuth, getAuth; null = no server, guest only);
                              auth-validation.js = form checks + Hebrew errors; auth-pages.js = page logic
 frontend/js/storage.js       guest store (localStorage) and account store (our server); same methods, integer agorot
-frontend/css/app.css         shared styles for the account pages
+frontend/css/app.css         shared indigo colours (light and dark) and basic shapes; green = on track, amber = flexible expense
 supabase/                    old Supabase schema (D12), unused; remove after D13 is confirmed
 tests/                       pytest tests; tests/vectors.json = shared test cases (also for future JS mirror); tests/js = Node tests
 docs/DECISIONS.md            calculation rules + open decisions
@@ -80,8 +81,9 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 - Phase 1 research: done. Phase 2 Stitch design: 4 of 10 screens exported, review in `design/stitch-review.md`.
 - Phase 4 engine: implemented with tests (T01–T06, T08, T09 at engine level), plus stage-2 hardening: month edge cases, status order, alternative C boundaries, validation edges, `total_contributed()` (S = initial amount + contributions). Plus `format_money()` (₪/$, D9). 94 tests passing.
 - Decided 22 Nov 2026: D8 = calculations in the browser (JS mirror), D2 = hide ".00" on whole amounts, D10 = Hebrew RTL UI. D9 still needs team confirmation.
-- 20 Dec 2026: Supabase accounts (D12) built. 27 Dec 2026: replaced by our own Flask server + Neon (D13) on `feature/neon-server`; plan in `docs/NEON-SERVER-PLAN.md`. Tested locally only: not connected to Neon and not online yet. Dania and Nahla still to confirm D13.
+- 20 Dec 2026: Supabase accounts (D12) built. 27 Dec 2026: replaced by our own Flask server + Neon (D13) on `feature/neon-server`; plan in `docs/NEON-SERVER-PLAN.md`. Dania and Nahla still to confirm D13.
 - 27 Dec 2026: JS mirror of the engine and the budget and goal screen built on `feature/budget-screen`, for guests and accounts. Not built yet: rejecting suggestions (D5), a confirmed plan and its review (D6), a contributions list (D7; "already saved" is edited in the goal form).
-- 27 Dec 2026: tables created in Neon `main`. Railway start settings (`Dockerfile`) on `feature/railway-settings`. The server is not online yet.
-- Next: put the spec into `docs/PRD.md`, deploy to Railway with the Neon address.
+- 27 Dec 2026: online at https://pocketwise-production-f91ec0d4.up.railway.app (Railway + Neon `main`). Every merge to `main` updates it. The local `.env` points at the live database: set `DATABASE_URL=` (empty) when running or testing locally.
+- 27 Dec 2026: app upgrade, step 1 of 4 (new indigo look, home screen, menu, editing expenses) on `feature/new-look`. Next steps: 2 savings tracking (D7), 3 choosing/rejecting plans (D5, D6), 4 account trust (copy guest data, change password, privacy page). Steps 2 and 3 wait for the team to agree on those rules.
+- Next: put the spec into `docs/PRD.md`.
 - 5-minute project pitch deck (English, for Ofek): https://claude.ai/artifact/HzYt1GjXKF5KT3Zq4G8JjS
