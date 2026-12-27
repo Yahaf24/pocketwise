@@ -10,7 +10,7 @@ export const AWAY_DAYS = 3;
 export function nudges({ daysAway, goalName, saved = 0, target = 0 }) {
   const cards = [];
   if (daysAway >= AWAY_DAYS) {
-    cards.push({ kind: "welcome", title: t("התגעגענו אליכם 💚"),
+    cards.push({ kind: "welcome", title: t("התגעגענו אליכם ❤️"),
       text: t("טוב שחזרתם. אפשר להמשיך בדיוק מאיפה שעצרתם, בקצב שלכם.") });
   }
   if (target > 0 && saved > 0 && saved < target) {
