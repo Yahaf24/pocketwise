@@ -36,6 +36,8 @@ Nahla's 11 tables in the Neon `dev` branch are **not touched**. We work in a new
 | `budgets` | user_id, monthly_income_agorot |
 | `expenses` | id, user_id, name, amount_agorot, kind (`essential`/`flexible`) |
 | `contributions` | user_id, id (from the browser), amount_agorot, saved_on; added by `002_contributions.sql` |
+| `plans` | user_id (one confirmed plan per user), monthly_agorot, start_on; added by `003_plans.sql` |
+| `rejections` | user_id, kind (`alt_a`/`alt_b`/`alt_c`), fingerprint; added by `003_plans.sql` |
 | `goals` | user_id (so one goal per user), name, target_agorot, initial_saved_agorot, deadline |
 
 Why not use Nahla's tables as they are:
@@ -59,6 +61,9 @@ From Nahla's design we keep the idea of a UUID user id, whole-number amounts, an
 | GET, PUT | `/api/goal` | The savings goal |
 | GET, POST | `/api/contributions` | List or add savings; the same id twice counts once (D7) |
 | DELETE | `/api/contributions/<id>` | Remove a saving |
+| GET, PUT, DELETE | `/api/plan` | The confirmed plan (D6). PUT also saves its goal amount, deadline and reduced flexible expenses: everything or nothing |
+| GET | `/api/rejections` | Rejected suggestions (D5) |
+| PUT | `/api/rejections/<kind>` | Remember a rejection |
 | POST | `/api/import` | Copy a guest budget into an empty account: everything or nothing |
 
 ## Security

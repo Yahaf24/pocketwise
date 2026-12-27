@@ -52,9 +52,16 @@ Shown only when status is Not Feasible. Order and letters match the spec and tes
 
 ## D5 — Rejected suggestions (Agreed 27 Dec 2026)
 A rejection is stored with an **assumptions fingerprint** (hash of income, expenses with classifications, target, saved amount, deadline). The suggestion is hidden while the fingerprint is unchanged, and shown again when it changes or when the user presses "Compare Again".
+Built 27 Dec 2026 for guests and accounts ("לא מתאים לי" / "להשוות שוב"). Only the latest rejection of each alternative is kept. The JS fingerprint equals the Python one, checked on 3,000 random budgets.
 
 ## D6 — Reassessment (Agreed 27 Dec 2026)
 When inputs change, the assessment is recalculated. A confirmed plan is **never** replaced automatically; the app only flags "your plan needs review" if the plan no longer fits.
+Built 27 Dec 2026. A confirmed plan is a monthly amount and the day it was confirmed. It is saved only after a confirmation, together with the goal amount, deadline or flexible expenses that come with it: all or nothing.
+**The plan no longer fits** when one of these is true (and the goal isn't reached yet):
+- The free balance is less than the monthly amount.
+- What is missing is more than the monthly amount × the monthly savings still ahead. These are counted from the day the plan was confirmed, `planning_months(start, deadline) − planning_months(start, today)`. Counting from today would lose a month the day after confirming, and a plan on schedule would look late. This detail was added while building; **the team should confirm it**.
+
+While the plan fits, the goal light is "on track" and suggestions are not shown.
 
 ## D7 — Contributions (Agreed 27 Dec 2026)
 Each contribution has a unique ID generated when the form opens. Adding the same ID twice is a no-op (duplicate-click protection, T09). Contributions increase S, so G and R decrease.

@@ -1,5 +1,6 @@
 """The logged-in user's income, expenses and goal. Every query is limited to the user from the session;
 an id sent by the browser is never trusted on its own. All amounts are integer agorot."""
+import re
 from datetime import date
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from . import ApiError, connect, json_body
 from .accounts import require_user
 
 bp = Blueprint("budget", __name__, url_prefix="/api")
+SUGGESTIONS = ("alt_a", "alt_b", "alt_c")
 
 
 def _agorot(body: dict, field: str, minimum: int = 0) -> int:
@@ -40,12 +42,41 @@ def _goal(body: dict) -> dict:
             "deadline": parse_date(body.get("deadline"), "deadline")}
 
 
-def _contribution(body: dict) -> tuple[UUID, int, date]:
+def _uuid(body: dict) -> UUID:
     try:
-        contribution_id = UUID(body.get("id"))
+        return UUID(body.get("id"))
     except (ValueError, TypeError, AttributeError):
         raise ValidationError("id", "a UUID is required") from None
-    return contribution_id, _agorot(body, "amount", minimum=1), parse_date(body.get("date"), "date")
+
+
+def _list(body: dict, field: str) -> list[dict]:
+    items = body.get(field, [])
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise ValidationError(field, "a list is required")
+    return items
+
+
+def _plan(body: dict) -> tuple[int, date]:
+    return _agorot(body, "monthly", minimum=1), parse_date(body.get("start"), "start")
+
+
+def _change(body: dict) -> tuple[UUID, int, int]:
+    before, after = _agorot(body, "from"), _agorot(body, "to")
+    if after > before:
+        raise ValidationError("to", "a plan can only reduce an expense")
+    return _uuid(body), before, after
+
+
+def _rejection(kind, value) -> tuple[str, str]:
+    if kind not in SUGGESTIONS:
+        raise ValidationError("type", "alt_a, alt_b or alt_c")
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{16}", value):
+        raise ValidationError("fingerprint", "16 hex digits are required")
+    return kind, value
+
+
+def _contribution(body: dict) -> tuple[UUID, int, date]:
+    return _uuid(body), _agorot(body, "amount", minimum=1), parse_date(body.get("date"), "date")
 
 
 def _public_contribution(row: dict) -> dict:
@@ -56,6 +87,22 @@ def _save_income(conn, user: dict, income: int) -> None:
     conn.execute("insert into budgets (user_id, monthly_income_agorot) values (%s, %s)"
                  " on conflict (user_id) do update set monthly_income_agorot = excluded.monthly_income_agorot",
                  (user["id"], income))
+
+
+def _save_plan(conn, user: dict, plan: tuple[int, date]) -> None:
+    conn.execute("insert into plans (user_id, monthly_agorot, start_on) values (%s, %s, %s) on conflict (user_id)"
+                 " do update set monthly_agorot = excluded.monthly_agorot, start_on = excluded.start_on",
+                 (user["id"], *plan))
+
+
+def _save_rejection(conn, user: dict, rejection: tuple[str, str]) -> None:
+    conn.execute("insert into rejections (user_id, kind, fingerprint) values (%s, %s, %s)"
+                 " on conflict (user_id, kind) do update set fingerprint = excluded.fingerprint", (user["id"], *rejection))
+
+
+def _need_goal(conn, user: dict) -> None:
+    if not conn.execute("select 1 from goals where user_id = %s", (user["id"],)).fetchone():
+        raise ApiError(409, "no_goal")
 
 
 def _save_goal(conn, user: dict, goal: dict) -> None:
@@ -154,8 +201,7 @@ def add_contribution():
     with connect() as conn:
         user = require_user(conn)
         contribution_id, amount, saved_on = _contribution(json_body())
-        if not conn.execute("select 1 from goals where user_id = %s", (user["id"],)).fetchone():
-            raise ApiError(409, "no_goal")
+        _need_goal(conn, user)
         added = conn.execute("insert into contributions (user_id, id, amount_agorot, saved_on) values (%s, %s, %s, %s)"
                              " on conflict (user_id, id) do nothing",
                              (user["id"], contribution_id, amount, saved_on)).rowcount
@@ -174,23 +220,75 @@ def remove_contribution(contribution_id: UUID):
     return jsonify(ok=True)
 
 
+@bp.get("/plan")
+def get_plan():
+    with connect() as conn:
+        row = conn.execute("select monthly_agorot, start_on from plans where user_id = %s",
+                           (require_user(conn)["id"],)).fetchone()
+    return jsonify(plan=row and {"monthly": row["monthly_agorot"], "start": row["start_on"].isoformat()})
+
+
+@bp.put("/plan")
+def confirm_plan():
+    """Save the plan the user confirmed, with its goal amount, deadline and reduced expenses: everything or nothing."""
+    with connect() as conn:
+        user = require_user(conn)
+        body = json_body()
+        plan, target, deadline = _plan(body), _agorot(body, "target", minimum=1), parse_date(body.get("deadline"), "deadline")
+        changes = [_change(c) for c in _list(body, "changes")]
+        _need_goal(conn, user)
+        conn.execute("update goals set target_agorot = %s, deadline = %s where user_id = %s", (target, deadline, user["id"]))
+        for expense_id, before, after in changes:
+            # Only a flexible expense (rule 3) that still has the amount the user saw.
+            if not conn.execute("update expenses set amount_agorot = %s where id = %s and user_id = %s"
+                                " and kind = 'flexible' and amount_agorot = %s",
+                                (after, expense_id, user["id"], before)).rowcount:
+                raise ApiError(409, "expenses_changed")
+        _save_plan(conn, user, plan)
+    return jsonify(plan={"monthly": plan[0], "start": plan[1].isoformat()})
+
+
+@bp.delete("/plan")
+def remove_plan():
+    with connect() as conn:
+        conn.execute("delete from plans where user_id = %s", (require_user(conn)["id"],))
+    return jsonify(ok=True)
+
+
+@bp.get("/rejections")
+def list_rejections():
+    with connect() as conn:
+        rows = conn.execute("select kind as type, fingerprint from rejections where user_id = %s order by kind",
+                            (require_user(conn)["id"],)).fetchall()
+    return jsonify(rejections=rows)
+
+
+@bp.put("/rejections/<kind>")
+def reject_suggestion(kind: str):
+    with connect() as conn:
+        user = require_user(conn)
+        rejection = _rejection(kind, json_body().get("fingerprint"))
+        _need_goal(conn, user)
+        _save_rejection(conn, user, rejection)
+    return jsonify(ok=True)
+
+
 @bp.post("/import")
 def import_budget():
     """Copy a guest budget into an account that has no data yet. Everything is saved, or nothing is."""
     with connect() as conn:
         user = require_user(conn)
         body = json_body()
-        income, expenses, goal = _agorot(body, "income"), body.get("expenses"), body.get("goal")
-        contributions = body.get("contributions", [])
-        for field, items in (("expenses", expenses), ("contributions", contributions)):
-            if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
-                raise ValidationError(field, "a list is required")
-        if goal is not None and not isinstance(goal, dict):
-            raise ValidationError("goal", "a goal or null is required")
-        expenses, goal = [_expense(e) for e in expenses], None if goal is None else _goal(goal)
-        contributions = [_contribution(c) for c in contributions]
-        if contributions and goal is None:
-            raise ValidationError("contributions", "savings need a goal")
+        income, goal, plan = _agorot(body, "income"), body.get("goal"), body.get("plan")
+        for field, value in (("goal", goal), ("plan", plan)):
+            if value is not None and not isinstance(value, dict):
+                raise ValidationError(field, "an object or null is required")
+        expenses, goal = [_expense(e) for e in _list(body, "expenses")], None if goal is None else _goal(goal)
+        contributions = [_contribution(c) for c in _list(body, "contributions")]
+        plan = None if plan is None else _plan(plan)
+        rejections = [_rejection(r.get("type"), r.get("fingerprint")) for r in _list(body, "rejections")]
+        if goal is None and (contributions or plan or rejections):
+            raise ValidationError("goal", "savings and plans need a goal")
         conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two copies at once wait in line
         used = conn.execute("select exists (select 1 from expenses where user_id = %(id)s)"
                             " or exists (select 1 from goals where user_id = %(id)s)"
@@ -214,4 +312,8 @@ def import_budget():
                          " select %s, id, amount, saved_on, now() + place * interval '1 microsecond'"
                          " from unnest(%s::uuid[], %s::bigint[], %s::date[]) with ordinality as c(id, amount, saved_on, place)"
                          " on conflict (user_id, id) do nothing", (user["id"], ids, amounts, dates))
+        if plan:
+            _save_plan(conn, user, plan)
+        for rejection in rejections:
+            _save_rejection(conn, user, rejection)
     return jsonify(ok=True), 201

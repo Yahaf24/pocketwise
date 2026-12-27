@@ -111,9 +111,25 @@ def should_show_suggestion(kind: str, current_fingerprint: str, rejections: list
     return not any(r["type"] == kind and r["fingerprint"] == current_fingerprint for r in rejections)
 
 
-def plan_needs_review(confirmed_plan: dict, assessment: dict) -> bool:
-    """True if the confirmed monthly contribution no longer fits the balance. Never modifies the plan."""
-    return assessment["balance"] < confirmed_plan["monthly_contribution"]
+def plan_months_left(start: date, deadline: date, today: date) -> int:
+    """Monthly savings still ahead in a plan confirmed on `start`. Counted from the start, not from today,
+    so the plan doesn't lose a month on the day after it was confirmed (D6)."""
+    return max(planning_months(start, deadline) - planning_months(start, today), 0)
+
+
+def plan_needs_review(confirmed_plan: dict, assessment: dict, goal: Goal | None = None, today: date | None = None) -> bool:
+    """True if the confirmed plan no longer fits (D6). Never modifies the plan.
+
+    It fits while the balance covers the monthly amount and, when `goal` and `today` are given,
+    the monthly savings still ahead are enough for what is missing."""
+    if assessment["remaining"] == 0:
+        return False
+    monthly = confirmed_plan["monthly_contribution"]
+    if assessment["balance"] < monthly:
+        return True
+    if goal is None:
+        return False
+    return assessment["remaining"] > monthly * plan_months_left(confirmed_plan["start"], goal.deadline, today)
 
 
 def add_contribution(contributions: list[dict], contribution: dict) -> list[dict]:

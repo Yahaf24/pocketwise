@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addContribution, addMonths, assess, formatMoney, goalLight, parseAmount, planningMonths, totalContributed } from "../../frontend/js/engine.js";
+import { addContribution, addMonths, assess, formatMoney, goalLight, parseAmount, planningMonths, reduceExpenses, shouldShowSuggestion, totalContributed } from "../../frontend/js/engine.js";
 
 const VECTORS = JSON.parse(readFileSync(new URL("../vectors.json", import.meta.url), "utf-8"));
 const MONEY = new Set(["balance", "essential", "flexible", "total_expenses", "remaining", "required_monthly",
@@ -59,4 +59,20 @@ test("savings: the same id counts once, amounts must be above zero (D7, T09)", (
   assert.equal(totalContributed([]), 0);
   for (const bad of [{ ...first, amount: 0 }, { ...first, amount: 1.5 }, { ...first, amount: "5" }, { ...first, id: "" }])
     assert.throws(() => addContribution([], bad), RangeError);
+});
+
+test("a rejected suggestion returns only when the numbers change or the user asks (D5)", () => {
+  const rejections = [{ type: "alt_a", fingerprint: "f1" }];
+  assert.equal(shouldShowSuggestion("alt_a", "f1", rejections), false);
+  assert.equal(shouldShowSuggestion("alt_b", "f1", rejections), true);
+  assert.equal(shouldShowSuggestion("alt_a", "f2", rejections), true);
+  assert.equal(shouldShowSuggestion("alt_a", "f1", rejections, true), true);
+});
+
+test("only flexible expenses can be reduced, and never below zero (rule 3)", () => {
+  const expenses = [{ id: "r", name: "Rent", amount: 180000, kind: "essential" }, { id: "c", name: "Coffee", amount: 25000, kind: "flexible" }];
+  assert.deepEqual(reduceExpenses(expenses, { c: 15000 }), [{ id: "c", from: 25000, to: 10000 }]);
+  assert.deepEqual(reduceExpenses(expenses, { c: 0 }), []);
+  for (const bad of [{ r: 1 }, { c: 25001 }, { c: -1 }, { c: 1.5 }, { x: 1 }]) assert.throws(() => reduceExpenses(expenses, bad), RangeError);
+  assert.equal(expenses[1].amount, 25000);
 });

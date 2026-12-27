@@ -89,6 +89,50 @@ function reduceFlexible(balance, required, flexibleTotal) {
   return { available: true, reduction_needed: needed, flexible_total: flexibleTotal, monthly_remainder: 0 };
 }
 
+// ---------- suggestions and the confirmed plan (D5, D6) ----------
+/** Python sorts text by code point; JavaScript's own order differs for emoji. */
+function compareText(a, b) {
+  const x = [...a], y = [...b];
+  const i = x.findIndex((char, k) => char !== y[k]);
+  if (i < 0) return x.length - y.length;
+  return i < y.length ? x[i].codePointAt(0) - y[i].codePointAt(0) : 1;
+}
+
+/** Short hash of the financial assumptions, the same as fingerprint() in Python. Used to remember rejected suggestions. */
+export async function fingerprint(income, expenses, goal) {
+  const text = (value) => JSON.stringify(value).replace(/[^ -~]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  const rows = [...expenses].sort((a, b) => compareText(a.name, b.name) || a.amount - b.amount || compareText(a.kind, b.kind))
+    .map((e) => `[${text(e.name)}, ${e.amount}, ${text(e.kind)}]`);
+  const data = `{"expenses": [${rows.join(", ")}], "goal": [${goal.target}, ${goal.saved}, ${text(goal.deadline)}], "income": ${income}}`;
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data)));
+  return Array.from(hash.slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function shouldShowSuggestion(type, currentFingerprint, rejections, compareAgain = false) {
+  return compareAgain || !rejections.some((r) => r.type === type && r.fingerprint === currentFingerprint);
+}
+
+/** The user's chosen cuts { expenseId: agorot } as changes [{ id, from, to }]. Only flexible expenses may be reduced. */
+export function reduceExpenses(expenses, cuts) {
+  return Object.entries(cuts).filter(([, cut]) => cut !== 0).map(([id, cut]) => {
+    const expense = expenses.find((e) => e.id === id);
+    if (expense?.kind !== "flexible") throw new RangeError("only flexible expenses can be reduced");
+    if (!Number.isSafeInteger(cut) || cut < 0 || cut > expense.amount) throw new RangeError("the cut must be between 0 and the current amount");
+    return { id, from: expense.amount, to: expense.amount - cut };
+  });
+}
+
+/** Monthly savings still ahead in a plan, counted from the day it was confirmed (D6). */
+export function planMonthsLeft(start, deadline, today) {
+  return Math.max(planningMonths(start, deadline) - planningMonths(start, today), 0);
+}
+
+/** Does the confirmed plan { monthly, start } no longer fit? Never changes the plan. */
+export function planNeedsReview(plan, assessment, goal, today) {
+  if (assessment.remaining === 0) return false;
+  return assessment.balance < plan.monthly || assessment.remaining > plan.monthly * planMonthsLeft(plan.start, goal.deadline, today);
+}
+
 // ---------- savings (D7) ----------
 /** A new list with the contribution { id, amount, date }, unless its id is already there (double-click protection). */
 export function addContribution(contributions, contribution) {
