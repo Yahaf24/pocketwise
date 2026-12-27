@@ -33,6 +33,25 @@ def _expense(body: dict) -> tuple[str, int, str]:
     return name, amount, kind
 
 
+def _goal(body: dict) -> dict:
+    return {"name": _name(body), "target": _agorot(body, "target", minimum=1),
+            "initialSaved": _agorot({"initialSaved": 0, **body}, "initialSaved"),
+            "deadline": parse_date(body.get("deadline"), "deadline")}
+
+
+def _save_income(conn, user: dict, income: int) -> None:
+    conn.execute("insert into budgets (user_id, monthly_income_agorot) values (%s, %s)"
+                 " on conflict (user_id) do update set monthly_income_agorot = excluded.monthly_income_agorot",
+                 (user["id"], income))
+
+
+def _save_goal(conn, user: dict, goal: dict) -> None:
+    conn.execute("insert into goals (user_id, name, target_agorot, initial_saved_agorot, deadline)"
+                 " values (%s, %s, %s, %s, %s) on conflict (user_id) do update set name = excluded.name,"
+                 " target_agorot = excluded.target_agorot, initial_saved_agorot = excluded.initial_saved_agorot,"
+                 " deadline = excluded.deadline", (user["id"], *goal.values()))
+
+
 @bp.get("/income")
 def get_income():
     with connect() as conn:
@@ -46,9 +65,7 @@ def set_income():
     with connect() as conn:
         user = require_user(conn)
         income = _agorot(json_body(), "income")
-        conn.execute("insert into budgets (user_id, monthly_income_agorot) values (%s, %s)"
-                     " on conflict (user_id) do update set monthly_income_agorot = excluded.monthly_income_agorot",
-                     (user["id"], income))
+        _save_income(conn, user, income)
     return jsonify(income=income)
 
 
@@ -105,12 +122,38 @@ def get_goal():
 def set_goal():
     with connect() as conn:
         user = require_user(conn)
-        body = json_body()
-        goal = {"name": _name(body), "target": _agorot(body, "target", minimum=1),
-                "initialSaved": _agorot({"initialSaved": 0, **body}, "initialSaved"),
-                "deadline": parse_date(body.get("deadline"), "deadline")}
-        conn.execute("insert into goals (user_id, name, target_agorot, initial_saved_agorot, deadline)"
-                     " values (%s, %s, %s, %s, %s) on conflict (user_id) do update set name = excluded.name,"
-                     " target_agorot = excluded.target_agorot, initial_saved_agorot = excluded.initial_saved_agorot,"
-                     " deadline = excluded.deadline", (user["id"], *goal.values()))
+        goal = _goal(json_body())
+        _save_goal(conn, user, goal)
     return jsonify(goal={**goal, "deadline": goal["deadline"].isoformat()})
+
+
+@bp.post("/import")
+def import_budget():
+    """Copy a guest budget into an account that has no data yet. Everything is saved, or nothing is."""
+    with connect() as conn:
+        user = require_user(conn)
+        body = json_body()
+        income, expenses, goal = _agorot(body, "income"), body.get("expenses"), body.get("goal")
+        if not isinstance(expenses, list) or not all(isinstance(e, dict) for e in expenses):
+            raise ValidationError("expenses", "a list of expenses is required")
+        if goal is not None and not isinstance(goal, dict):
+            raise ValidationError("goal", "a goal or null is required")
+        expenses, goal = [_expense(e) for e in expenses], None if goal is None else _goal(goal)
+        conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two copies at once wait in line
+        used = conn.execute("select exists (select 1 from expenses where user_id = %(id)s)"
+                            " or exists (select 1 from goals where user_id = %(id)s)"
+                            " or exists (select 1 from budgets where user_id = %(id)s and monthly_income_agorot > 0)"
+                            " as used", {"id": user["id"]}).fetchone()["used"]
+        if used:
+            raise ApiError(409, "account_not_empty")
+        _save_income(conn, user, income)
+        if expenses:
+            names, amounts, kinds = map(list, zip(*expenses))
+            # The list is shown by created_at, so each row is a microsecond later than the one before it.
+            conn.execute("insert into expenses (user_id, name, amount_agorot, kind, created_at)"
+                         " select %s, name, amount, kind, now() + place * interval '1 microsecond'"
+                         " from unnest(%s::text[], %s::bigint[], %s::text[]) with ordinality as e(name, amount, kind, place)",
+                         (user["id"], names, amounts, kinds))
+        if goal:
+            _save_goal(conn, user, goal)
+    return jsonify(ok=True), 201

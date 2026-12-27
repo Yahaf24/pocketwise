@@ -35,10 +35,11 @@ frontend/js/party-lights.js  decorative twinkling string lights for the celebrat
 frontend/css/goal-light.css  styles for the goal light and the celebration banner
 frontend/js/motion-settings.js  one "celebration animations" on/off for all effects, saved in localStorage
                              (celebrationsEnabled, setCelebrationsEnabled; effects check celebrationMotionAllowed())
+frontend/privacy.html        what is stored and where (Hebrew); keep it true when storage or hosting changes
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
 Dockerfile                   how the host (Railway) installs and starts the server; built and started by GitHub's tests
-backend/app/                 Flask server: accounts.py (sign-up, login, sessions, delete account), budget.py (income,
-                             expenses, goal), migrate.py, __main__.py (run locally); tables in backend/migrations/
+backend/app/                 Flask server: accounts.py (sign-up, login, sessions, change password, delete account),
+                             budget.py (income, expenses, goal, copying a guest budget), migrate.py, __main__.py (run locally); tables in backend/migrations/
 frontend/auth/               account pages: signup, login, forgot-password (not available yet), account (Hebrew RTL)
 frontend/js/auth.js          talks to the server (createApi, createAuth, getAuth; null = no server, guest only);
                              auth-validation.js = form checks + Hebrew errors; auth-pages.js = page logic
@@ -84,6 +85,6 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 - 20 Dec 2026: Supabase accounts (D12) built. 27 Dec 2026: replaced by our own Flask server + Neon (D13) on `feature/neon-server`; plan in `docs/NEON-SERVER-PLAN.md`. Dania and Nahla still to confirm D13.
 - 27 Dec 2026: JS mirror of the engine and the budget and goal screen built on `feature/budget-screen`, for guests and accounts. Not built yet: rejecting suggestions (D5), a confirmed plan and its review (D6), a contributions list (D7; "already saved" is edited in the goal form).
 - 27 Dec 2026: online at https://pocketwise-production-f91ec0d4.up.railway.app (Railway + Neon `main`). Every merge to `main` updates it. The local `.env` points at the live database: set `DATABASE_URL=` (empty) when running or testing locally.
-- 27 Dec 2026: app upgrade, step 1 of 4 (new indigo look, home screen, menu, editing expenses) on `feature/new-look`. Next steps: 2 savings tracking (D7), 3 choosing/rejecting plans (D5, D6), 4 account trust (copy guest data, change password, privacy page). Steps 2 and 3 wait for the team to agree on those rules.
+- 27 Dec 2026: app upgrade, step 1 of 4 (new indigo look, home screen, menu, editing expenses) is live. Step 4 (copy a guest budget into an account, change password, privacy page) built on `feature/account-trust`. Steps 2 savings tracking (D7) and 3 choosing/rejecting plans (D5, D6) wait for the team to agree on those rules.
 - Next: put the spec into `docs/PRD.md`.
 - 5-minute project pitch deck (English, for Ofek): https://claude.ai/artifact/HzYt1GjXKF5KT3Zq4G8JjS
