@@ -16,7 +16,7 @@ Calculation rules and settled decisions: `docs/DECISIONS.md` — read it before 
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q          # run all tests (must pass before any commit); also runs the JS tests if Node is installed
-node --test tests/js         # JS tests only (accounts, storage)
+node --test "tests/js/*.test.js"  # JS tests only (accounts, storage)
 python -m app                # from backend/: run the site + server on http://localhost:8000 (local database in .localdb/)
 python -m app.migrate        # from backend/: create/update tables in DATABASE_URL
 ```

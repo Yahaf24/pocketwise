@@ -1,4 +1,4 @@
-// Tests for the account code. Run: node --test tests/js   (also run by pytest, tests/test_supabase_auth.py)
+// Tests for the account code. Run: node --test "tests/js/*.test.js"   (also run by pytest, tests/test_supabase_auth.py)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername, friendlyAuthError } from "../../frontend/js/auth-validation.js";

@@ -94,5 +94,7 @@ def test_username_rule_matches_between_database_and_browser():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not installed")
 def test_js_account_tests_pass():
-    r = subprocess.run(["node", "--test", "tests/js"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    files = sorted(str(p) for p in (ROOT / "tests" / "js").glob("*.test.js"))  # Node 22 doesn't accept a folder
+    assert files
+    r = subprocess.run(["node", "--test", *files], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
