@@ -1,0 +1,87 @@
+// Where the user's budget is saved.
+//   Guest mode (no account): in this browser only, localStorage key "pocketwise.guest.v1" (V1 behaviour, kept).
+//   Account mode (logged in): on our server (backend/app/budget.py), which takes the user from the session
+//   cookie. This code never sends a user id.
+// Both stores have the same methods, and every amount is integer agorot (CLAUDE.md rule 2).
+
+import { friendlyAuthError } from "./auth-validation.js";
+
+const GUEST_KEY = "pocketwise.guest.v1";
+const MAX_AGOROT = 1_000_000_000; // ₪10,000,000 (D2)
+const KINDS = ["essential", "flexible"];
+
+function checkAgorot(value, { min = 0 } = {}) {
+  if (!Number.isSafeInteger(value) || value < min || value > MAX_AGOROT)
+    throw new RangeError("amount must be whole agorot between 0 and 1,000,000,000");
+}
+function checkExpense({ name, amount, kind }) {
+  const n = String(name ?? "").trim();
+  if (!n || n.length > 60) throw new RangeError("expense name must be 1–60 characters");
+  checkAgorot(amount);
+  if (!KINDS.includes(kind)) throw new RangeError("kind must be essential or flexible");
+  return { name: n, amount, kind };
+}
+function checkGoal({ name, target, initialSaved = 0, deadline }) {
+  const n = String(name ?? "").trim();
+  if (!n || n.length > 60) throw new RangeError("goal name must be 1–60 characters");
+  checkAgorot(target, { min: 1 });
+  checkAgorot(initialSaved);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(deadline))) throw new RangeError("deadline must be YYYY-MM-DD");
+  return { name: n, target, initialSaved, deadline };
+}
+
+// ---------- guest mode ----------
+export function createGuestStore(storage = globalThis.localStorage) {
+  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null });
+  const read = () => {
+    try {
+      const data = JSON.parse(storage.getItem(GUEST_KEY));
+      return data?.version === 1 ? data : empty();
+    } catch {
+      return empty();
+    }
+  };
+  const write = (data) => storage.setItem(GUEST_KEY, JSON.stringify(data));
+  return {
+    mode: "guest",
+    async getIncome() { return read().income; },
+    async setIncome(agorot) { checkAgorot(agorot); const d = read(); d.income = agorot; write(d); },
+    async listExpenses() { return read().expenses; },
+    async addExpense(expense) {
+      const e = { id: crypto.randomUUID(), ...checkExpense(expense) };
+      const d = read(); d.expenses.push(e); write(d);
+      return e;
+    },
+    async removeExpense(id) { const d = read(); d.expenses = d.expenses.filter((e) => e.id !== id); write(d); },
+    async getGoal() { return read().goal; },
+    async setGoal(goal) { const d = read(); d.goal = checkGoal(goal); write(d); },
+    /** Everything saved in this browser, e.g. to offer copying it into a new account. */
+    async exportAll() { return read(); },
+    async clear() { storage.removeItem(GUEST_KEY); },
+  };
+}
+
+// ---------- account mode ----------
+export function createAccountStore(api) {
+  const send = async (method, path, body) => {
+    const { status, data } = await api(method, path, body);
+    if (status < 200 || status >= 300 || !data) throw new Error(friendlyAuthError(data?.error));
+    return data;
+  };
+  return {
+    mode: "account",
+    async getIncome() { return (await send("GET", "income")).income; },
+    async setIncome(agorot) { checkAgorot(agorot); await send("PUT", "income", { income: agorot }); },
+    async listExpenses() { return (await send("GET", "expenses")).expenses; },
+    async addExpense(expense) { return (await send("POST", "expenses", checkExpense(expense))).expense; },
+    async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
+    async getGoal() { return (await send("GET", "goal")).goal; },
+    async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },
+  };
+}
+
+/** The store for the current visitor: their account if logged in, otherwise this browser (guest mode). */
+export async function getStore(auth) {
+  const user = auth ? await auth.getUser() : null;
+  return user ? createAccountStore(auth.api) : createGuestStore();
+}

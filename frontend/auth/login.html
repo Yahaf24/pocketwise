@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PocketWise – התחברות</title>
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+<main>
+  <a class="brand" href="../index.html">PocketWise</a>
+  <h1>התחברות</h1>
+  <div id="status" role="status" aria-live="polite" class="status"></div>
+  <form id="login-form" class="card" novalidate>
+    <label for="email">אימייל
+      <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-error">
+      <span id="email-error" class="field-error"></span>
+    </label>
+    <label for="password">סיסמה
+      <input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-error">
+      <span id="password-error" class="field-error"></span>
+    </label>
+    <button type="submit" class="primary">התחברות</button>
+  </form>
+  <div class="links"><a href="forgot-password.html">שכחתי סיסמה</a><a href="signup.html">הרשמה</a><a href="../index.html">להמשיך כאורח</a></div>
+</main>
+<script type="module">import { initLogin } from "../js/auth-pages.js"; initLogin();</script>
+</body>
+</html>

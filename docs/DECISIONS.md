@@ -45,7 +45,7 @@ Checked in this order:
 ## D4 — Alternatives (Proposed)
 Shown only when status is Not Feasible. Order and letters match the spec and tests.
 
-- **A — Extend deadline.** Shortest whole-month plan: M′ = ⌈G / B⌉, new deadline = today + M′ months. Example: ₪6,000 at ₪800/month → 7.5 → **8 months, ₪750/month, ₪50 left**. Not available if B ≤ 0.
+- **A — Extend deadline.** Shortest whole-month plan: M′ = ⌈G / B⌉, new deadline = today + M′ months. Example: ₪6,000 at ₪800/month → 7.5 → **8 months, ₪750/month, ₪50 left**. Not available if B ≤ 0, or if the new date would be after the year 9999.
 - **B — Adjust goal amount.** Largest target reachable by the current deadline: T′ = S + B × M. Example: 0 + 800 × 6 = **₪4,800**. Not available if B ≤ 0.
 - **C — Adjust flexible expenses.** Needed reduction = R − B (the monthly shortfall). Available only if total flexible expenses ≥ that amount; the user chooses which flexible categories to reduce. Essential expenses are never part of this alternative. Example: needs **₪200/month** out of ₪350 flexible.
 - If none is available (e.g. B ≤ 0 and not enough flexible spending), the app shows a clear, nonjudgmental summary of the gap instead of suggestions.
@@ -60,7 +60,7 @@ When inputs change, the assessment is recalculated. A confirmed plan is **never*
 Each contribution has a unique ID generated when the form opens. Adding the same ID twice is a no-op (duplicate-click protection, T09). Contributions increase S, so G and R decrease.
 
 ## D8 — Where calculations run (Decided 22 Nov 2026)
-Calculations run **in the browser**, in a small JS module that mirrors the Python engine. The Python engine stays the reference implementation; both are checked against `tests/vectors.json`, so they can't drift apart. The app works without Flask (T12); Flask is needed only for optional AI explanations.
+Calculations run **in the browser**, in a small JS module that mirrors the Python engine. The Python engine stays the reference implementation; both are checked against `tests/vectors.json`, so they can't drift apart. Built 27 Dec 2026 as `frontend/js/engine.js`; the tests also compare both engines on 3,000 random budgets. The app works without Flask (T12); Flask is needed only for optional AI explanations.
 
 ## D9 — Currency symbol (Proposed, needs team confirmation)
 The user may choose how amounts are **shown**: ₪ (ILS, default) or $ (USD). This is a display label only:
@@ -90,14 +90,28 @@ The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amoun
 - **In-app setting "אנימציות חגיגה"** (default on): the user can turn the moving effects off even when the operating system's reduce-motion is not on. Stored in LocalStorage (`pocketwise.celebrations` = "off", the same key as the money rain setting from PR #11, so there is one switch for all effects). When off, the result is the same as reduced motion: the message and a steady green light, no lights, fireworks, confetti, emoji or money rain. All effects check `celebrationMotionAllowed()` in `frontend/js/motion-settings.js`.
 - Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/js/motion-settings.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
 
-## D12 — User accounts and a database (Proposed for V2, needs team agreement, not built)
-Add optional accounts (username + password) and a PostgreSQL database behind a Flask API, so a user's data is kept across browsers and devices. Full plan: `docs/V2-ACCOUNTS.md`.
-- This changes the V1 scope: CLAUDE.md rule 8 lists login/sign-up and cloud sync as out of scope. Nothing is built until the team agrees; then rule 8 and the Stack section are updated first.
-- Calculations stay in the browser (D8); money stays integer agorot in the database; guest mode (LocalStorage) keeps working.
-- Passwords are stored only as hashes; each user can read and change only their own data.
+## D12 — User accounts with Supabase (Replaced by D13 on 27 Dec 2026)
+Optional accounts so a user's data is kept across browsers and devices. Chosen by Rahaf: **Supabase Auth + Supabase Postgres**, called straight from the browser, so the site can stay on GitHub Pages with no Flask server to host. This replaces the Flask + PostgreSQL idea in `docs/V2-ACCOUNTS.md`.
+- **Sign-up:** username, email, password (8–72 characters). Username 3–30 letters (Hebrew or English), digits, `.`, `-`, `_`; unique, case-insensitive. **Login:** email + password. **Logout**, **password reset** by email link, and **persistent sessions** (supabase-js keeps the session in this browser and refreshes it).
+- **Passwords** are handled only by Supabase Auth (stored hashed by Supabase). PocketWise code never stores or logs them.
+- **Errors never reveal whether an email is registered:** wrong login = "האימייל או הסיסמה לא נכונים."; the reset page always says "if there's an account, we sent a link".
+- **Profile:** a `profiles` row (id = the auth user id, username, display currency) is created by a database trigger at sign-up.
+- **Data:** `budgets` (monthly income), `expenses` (essential / flexible), `goals` (one per user, rule 6). Money is `bigint` agorot (rule 2).
+- **Row Level Security** on every table: a signed-in user can read and change only rows where `user_id` (profiles: `id`) = `auth.uid()`. Anonymous visitors have no access. The browser never sends a `user_id`; the database fills it from the session. Checked by `supabase/tests/rls_test.sql`.
+- **Guest mode stays:** without an account (or while Supabase isn't configured) data is saved in this browser only (`pocketwise.guest.v1`). Copying guest data into a new account is not built yet; it must ask the user first (rule 4).
+- Only the public anon key may be in `frontend/js/supabase-config.js`. The service_role key never goes in the frontend or in git.
+
+## D13 — User accounts with our own Flask server and Neon (Built 27 Dec 2026 on `feature/neon-server`, Dania and Nahla to confirm)
+Chosen by Rahaf after finding Nahla's Neon project: one database for the team, reached only through our own server. Replaces D12. Details and next steps: `NEON-SERVER-PLAN.md`.
+- **Sign-up:** username, email, password, with the same rules as D12. **Login:** email + password. The session lasts 30 days in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; the database keeps only its hash. **Logout** ends it on the server. **Delete account** asks for the password and removes all the user's data.
+- **Passwords** are stored only as scrypt hashes. 5 wrong logins for the same email and network within 15 minutes block further tries until the time passes.
+- **Own data only:** the server takes the user from the session and limits every query to that user (tested with two users).
+- **Not available yet:** password reset and email confirmation, because both need an email service. So sign-up has to say when an email is already taken.
+- **Guest mode stays.** A site without the server, such as GitHub Pages, works as guest-only.
+- **Nahla's tables** in the Neon `dev` branch are not used or changed: they have no username or essential/flexible kind, allow several goals, and include features outside V1.
 
 ## Open
 - D9 needs team confirmation.
 - D11 needs team confirmation.
-- D12 needs team agreement, plus answers to the open questions in `docs/V2-ACCOUNTS.md`.
+- D13 is built and tested locally; Dania and Nahla still need to confirm it. Not done yet: connecting to Neon, going online, password reset, copying guest data into a new account, a privacy note (needs real contact details from the team).
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).

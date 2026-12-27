@@ -1,7 +1,7 @@
 """Deterministic financial calculations (docs/DECISIONS.md). All money values are integer agorot."""
 import hashlib
 import json
-from datetime import date
+from datetime import MAXYEAR, date
 
 from .months import add_months, planning_months
 from .validation import Expense, Goal, ValidationError
@@ -60,6 +60,8 @@ def _alt_extend_deadline(balance: int, remaining: int, today: date) -> dict:
     if balance <= 0:
         return {"available": False, "reason": "no_monthly_surplus"}
     months = ceil_div(remaining, balance)
+    if today.year + (today.month - 1 + months) // 12 > MAXYEAR:
+        return {"available": False, "reason": "too_far"}  # a date can't go past the year 9999
     required = ceil_div(remaining, months)
     return {"available": True, "months": months, "deadline": add_months(today, months).isoformat(),
             "required_monthly": required, "monthly_remainder": balance - required}

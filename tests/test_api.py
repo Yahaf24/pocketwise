@@ -1,0 +1,307 @@
+"""Tests for the accounts server (docs/NEON-SERVER-PLAN.md).
+
+They use a real Postgres that runs only on this computer (package pgserver, data in .localdb/test), never Neon:
+the database address is not configurable here on purpose, because every test empties the tables.
+"""
+import re
+from pathlib import Path
+
+import psycopg
+import pytest
+
+pgserver = pytest.importorskip("pgserver", reason="run: pip install -r requirements-dev.txt")
+
+from app import create_app  # noqa: E402
+from app.migrate import migrate  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+RAHAF = {"username": "rahaf_test", "email": "rahaf@example.com", "password": "correct-horse"}
+DANIA = {"username": "דניה", "email": "dania@example.com", "password": "battery-staple"}
+RENT = {"name": "שכר דירה", "amount": 220000, "kind": "essential"}
+GOAL = {"name": "מחשב", "target": 600000, "initialSaved": 5000, "deadline": "2027-06-20"}
+
+
+@pytest.fixture(scope="session")
+def db_url():
+    data = ROOT / ".localdb" / "test"
+    data.mkdir(parents=True, exist_ok=True)
+    server = pgserver.get_server(data)
+    url = server.get_uri()
+    with psycopg.connect(url) as conn:
+        conn.execute("drop schema public cascade; create schema public")
+    assert migrate(url) == ["001_accounts.sql"]
+    assert migrate(url) == [], "running the migration again must change nothing"
+    yield url
+    server.cleanup()
+
+
+@pytest.fixture
+def sql(db_url):
+    with psycopg.connect(db_url, autocommit=True) as conn:
+        conn.execute("delete from users")  # sessions and budget data follow (cascade); faster than truncate
+        conn.execute("delete from login_attempts")
+        yield lambda query, *args: conn.execute(query, args)
+
+
+@pytest.fixture
+def app(db_url, sql):
+    return create_app(db_url, trust_proxy=False)
+
+
+@pytest.fixture
+def new_browser(app):
+    """Each call is a separate browser with its own cookies. https, because the cookie is Secure."""
+    def make():
+        client = app.test_client()
+        client.environ_base["wsgi.url_scheme"] = "https"
+        return client
+    return make
+
+
+@pytest.fixture
+def browser(new_browser):
+    return new_browser()
+
+
+@pytest.fixture
+def rahaf(browser):
+    assert browser.post("/api/signup", json=RAHAF).status_code == 201
+    return browser
+
+
+def login(client, person, **changes):
+    return client.post("/api/login", json={"email": person["email"], "password": person["password"], **changes})
+
+
+# ---------- sign-up ----------
+def test_signup_logs_in_and_never_returns_the_password(browser):
+    r = browser.post("/api/signup", json=RAHAF)
+    assert r.status_code == 201
+    assert r.json == {"user": {"username": "rahaf_test", "email": "rahaf@example.com", "currency": "ILS"}}
+    assert browser.get("/api/me").json == r.json
+
+
+def test_password_and_session_token_are_stored_only_as_hashes(rahaf, sql):
+    stored = sql("select password_hash from users").fetchone()[0]
+    assert stored.startswith("scrypt:") and RAHAF["password"] not in stored
+    assert sql("select token_hash from sessions").fetchone()[0] != rahaf.get_cookie("pocketwise_session").value
+
+
+def test_session_cookie_is_protected(browser):
+    cookie = browser.post("/api/signup", json=RAHAF).headers["Set-Cookie"]
+    assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=Lax" in cookie
+
+
+@pytest.mark.parametrize("change, code", [
+    ({"email": "other@example.com", "username": "RAHAF_TEST"}, "username_taken"),
+    ({"email": "RAHAF@example.com", "username": "someone"}, "email_taken"),
+])
+def test_username_and_email_are_unique_ignoring_case(rahaf, new_browser, change, code):
+    r = new_browser().post("/api/signup", json={**RAHAF, **change})
+    assert (r.status_code, r.json) == (409, {"error": code})
+
+
+@pytest.mark.parametrize("field, value", [
+    ("username", "ab"), ("username", "a" * 31), ("username", "has space"), ("username", "<b>x</b>"), ("username", 5),
+    ("email", "no-at-sign"), ("email", "a@b"), ("email", "a\x00@b.co"), ("email", None), ("email", "a" * 250 + "@b.co"),
+    ("password", "short12"), ("password", "x" * 73), ("password", None),
+])
+def test_signup_rejects_bad_input(browser, sql, field, value):
+    r = browser.post("/api/signup", json={**RAHAF, field: value})
+    assert (r.status_code, r.json) == (400, {"error": "invalid_input", "field": field})
+    assert sql("select count(*) from users").fetchone()[0] == 0
+
+
+# ---------- login, logout, sessions ----------
+def test_login_works_from_another_browser(rahaf, new_browser):
+    other = new_browser()
+    assert other.get("/api/me").json == {"user": None}
+    assert login(other, RAHAF, email=" RAHAF@Example.com ").status_code == 200
+    assert other.get("/api/me").json["user"]["username"] == "rahaf_test"
+
+
+def test_wrong_password_and_unknown_email_look_the_same(rahaf, new_browser):
+    wrong = login(new_browser(), RAHAF, password="wrong-password")
+    unknown = login(new_browser(), DANIA)
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json == unknown.json == {"error": "invalid_credentials"}
+
+
+def test_five_failures_block_even_the_right_password_until_time_passes(rahaf, new_browser, sql):
+    b = new_browser()
+    assert [login(b, RAHAF, password="wrong-password").status_code for _ in range(5)] == [401] * 5
+    assert login(b, RAHAF).status_code == 429
+    sql("update login_attempts set attempted_at = attempted_at - interval '16 minutes'")
+    assert login(b, RAHAF).status_code == 200
+
+
+def test_the_limit_does_not_lock_out_other_people(rahaf, new_browser):
+    assert new_browser().post("/api/signup", json=DANIA).status_code == 201
+    for _ in range(6):
+        login(new_browser(), RAHAF, password="wrong-password")
+    assert login(new_browser(), DANIA).status_code == 200
+
+
+def test_a_faked_address_header_does_not_avoid_the_limit(rahaf, new_browser):
+    b = new_browser()
+    codes = [b.post("/api/login", json={"email": RAHAF["email"], "password": "wrong-password"},
+                    headers={"X-Forwarded-For": f"10.0.0.{i}"}).status_code for i in range(6)]
+    assert codes[-1] == 429
+
+
+def test_logout_ends_the_session_on_the_server_too(rahaf):
+    token = rahaf.get_cookie("pocketwise_session").value
+    assert rahaf.post("/api/logout", json={}).status_code == 200
+    rahaf.set_cookie("pocketwise_session", token, secure=True)
+    assert rahaf.get("/api/me").json == {"user": None}
+    assert rahaf.get("/api/income").status_code == 401
+
+
+def test_expired_or_invented_session_is_not_accepted(rahaf, sql):
+    sql("update sessions set expires_at = now() - interval '1 second'")
+    assert rahaf.get("/api/me").json == {"user": None}
+    rahaf.set_cookie("pocketwise_session", "invented", secure=True)
+    assert rahaf.get("/api/goal").status_code == 401
+
+
+def test_login_replaces_the_old_session(rahaf, sql):
+    old = rahaf.get_cookie("pocketwise_session").value
+    login(rahaf, RAHAF)
+    assert rahaf.get_cookie("pocketwise_session").value != old
+    assert sql("select count(*) from sessions").fetchone()[0] == 1
+
+
+# ---------- requests from other sites ----------
+def test_other_sites_cannot_change_data(rahaf):
+    for origin in ("https://evil.example", "null"):
+        assert rahaf.put("/api/income", json={"income": 1}, headers={"Origin": origin}).status_code == 403
+    assert rahaf.put("/api/income", json={"income": 1}, headers={"Origin": "https://localhost"}).status_code == 200
+
+
+def test_only_json_is_accepted(rahaf):
+    assert rahaf.post("/api/logout", data="x=1").status_code == 415
+    assert rahaf.put("/api/income", data="{broken", content_type="application/json").json == {"error": "bad_request"}
+    assert rahaf.put("/api/income", json=[1]).json == {"error": "bad_request"}
+
+
+# ---------- budget data ----------
+def test_a_new_account_is_empty(rahaf):
+    assert rahaf.get("/api/income").json == {"income": 0}
+    assert rahaf.get("/api/expenses").json == {"expenses": []}
+    assert rahaf.get("/api/goal").json == {"goal": None}
+
+
+def test_data_is_saved_and_comes_back_in_another_browser(rahaf, new_browser):
+    rahaf.put("/api/income", json={"income": 1})
+    rahaf.put("/api/income", json={"income": 430000})
+    added = rahaf.post("/api/expenses", json=RENT)
+    assert added.status_code == 201
+    rahaf.put("/api/goal", json={**GOAL, "name": "old"})
+    rahaf.put("/api/goal", json=GOAL)
+
+    other = new_browser()
+    login(other, RAHAF)
+    assert other.get("/api/income").json == {"income": 430000}
+    assert other.get("/api/expenses").json == {"expenses": [{"id": added.json["expense"]["id"], **RENT}]}
+    assert other.get("/api/goal").json == {"goal": GOAL}, "one goal per user: the second replaced the first"
+
+
+def test_remove_expense(rahaf):
+    expense_id = rahaf.post("/api/expenses", json=RENT).json["expense"]["id"]
+    assert rahaf.delete(f"/api/expenses/{expense_id}", json={}).status_code == 200
+    assert rahaf.delete(f"/api/expenses/{expense_id}", json={}).status_code == 404
+    assert rahaf.delete("/api/expenses/not-an-id", json={}).status_code in (404, 405)
+
+
+@pytest.mark.parametrize("amount", [4300.5, 4300.0, -1, 1_000_000_001, "4300", True, None])
+def test_money_must_be_whole_agorot(rahaf, amount):
+    assert rahaf.put("/api/income", json={"income": amount}).status_code == 400
+    assert rahaf.post("/api/expenses", json={**RENT, "amount": amount}).status_code == 400
+    assert rahaf.put("/api/goal", json={**GOAL, "target": amount}).status_code == 400
+
+
+@pytest.mark.parametrize("path, body, field", [
+    ("expenses", {**RENT, "kind": "other"}, "kind"), ("expenses", {**RENT, "name": " "}, "name"),
+    ("expenses", {**RENT, "name": "x" * 61}, "name"), ("expenses", {**RENT, "name": "a\x00b"}, "name"),
+    ("goal", {**GOAL, "target": 0}, "target"), ("goal", {**GOAL, "deadline": "20-06-2027"}, "deadline"),
+    ("goal", {**GOAL, "deadline": None}, "deadline"),
+])
+def test_bad_budget_input_names_the_field(rahaf, path, body, field):
+    r = rahaf.open(f"/api/{path}", method="POST" if path == "expenses" else "PUT", json=body)
+    assert (r.status_code, r.json) == (400, {"error": "invalid_input", "field": field})
+
+
+# ---------- one user can't reach another user's data ----------
+def test_users_only_reach_their_own_data(rahaf, new_browser, sql):
+    rahaf.put("/api/income", json={"income": 430000})
+    rahaf.put("/api/goal", json=GOAL)
+    rent_id = rahaf.post("/api/expenses", json=RENT).json["expense"]["id"]
+    rahaf_id = str(sql("select id from users").fetchone()[0])
+
+    dania = new_browser()
+    dania.post("/api/signup", json=DANIA)
+    assert dania.get("/api/income").json == {"income": 0}
+    assert dania.get("/api/expenses").json == {"expenses": []}
+    assert dania.get("/api/goal").json == {"goal": None}
+    assert dania.delete(f"/api/expenses/{rent_id}", json={}).status_code == 404
+    # Naming another user in the request changes nothing.
+    dania.put("/api/income", json={"income": 7, "user_id": rahaf_id})
+    dania.put("/api/goal", json={**GOAL, "name": "hers", "user_id": rahaf_id})
+    dania.post("/api/expenses", json={**RENT, "user_id": rahaf_id})
+
+    assert rahaf.get("/api/income").json == {"income": 430000}
+    assert rahaf.get("/api/goal").json == {"goal": GOAL}
+    assert [e["id"] for e in rahaf.get("/api/expenses").json["expenses"]] == [rent_id]
+
+
+@pytest.mark.parametrize("method, path", [
+    ("GET", "income"), ("PUT", "income"), ("GET", "expenses"), ("POST", "expenses"),
+    ("DELETE", "expenses/00000000-0000-0000-0000-000000000000"), ("GET", "goal"), ("PUT", "goal"),
+])
+def test_guests_get_no_account_data(browser, method, path):
+    r = browser.open(f"/api/{path}", method=method, json={})
+    assert (r.status_code, r.json) == (401, {"error": "login_required"})
+
+
+# ---------- delete account ----------
+def test_delete_account_needs_the_password_and_removes_everything(rahaf, new_browser, sql):
+    rahaf.put("/api/income", json={"income": 430000})
+    rahaf.put("/api/goal", json=GOAL)
+    rahaf.post("/api/expenses", json=RENT)
+    new_browser().post("/api/signup", json=DANIA)
+
+    assert rahaf.delete("/api/me", json={"password": "wrong-password"}).json == {"error": "wrong_password"}
+    assert rahaf.get("/api/me").json["user"]
+    assert rahaf.delete("/api/me", json={"password": RAHAF["password"]}).status_code == 200
+    assert rahaf.get("/api/me").json == {"user": None}
+    assert [r[0] for r in sql("select username from users")] == [DANIA["username"]]
+    for table in ("budgets", "expenses", "goals"):
+        assert sql(f"select count(*) from {table}").fetchone()[0] == 0
+    assert sql("select count(*) from sessions").fetchone()[0] == 1
+
+
+# ---------- the site itself ----------
+def test_the_server_also_serves_the_site(browser):
+    assert "PocketWise" in browser.get("/").text
+    assert browser.get("/auth/login.html").status_code == 200
+    assert browser.get("/js/auth.js").mimetype == "text/javascript"
+    for private in ("/../requirements.txt", "/%2e%2e/requirements.txt", "/.env", "/backend/app/__init__.py"):
+        assert browser.get(private).status_code == 404
+    assert browser.get("/api/nothing").json == {"error": "not_found"}
+    assert browser.get("/api/me").headers["Cache-Control"] == "no-store"
+
+
+def test_database_down_is_a_clear_error_without_details():
+    app = create_app("postgresql://someone:hidden-pass@127.0.0.1:1/none")
+    r = app.test_client().post("/api/login", json={"email": "a@example.com", "password": "whatever1"})
+    assert (r.status_code, r.json) == (503, {"error": "unavailable"})
+
+
+def test_no_database_password_in_the_project():
+    """A real database address must live only in .env (ignored by git) and in the host's settings."""
+    skip = {".git", ".venv", ".localdb", "node_modules", "__pycache__", ".pytest_cache"}
+    for f in ROOT.rglob("*"):
+        if f.is_file() and not skip & set(f.relative_to(ROOT).parts) and f.name != ".env" \
+                and f.suffix in {".py", ".js", ".html", ".css", ".md", ".sql", ".json", ".yml", ".toml", ".txt", ".ini"}:
+            text = f.read_text(encoding="utf-8", errors="ignore")
+            assert not re.search(r"npg_[A-Za-z0-9]{8,}|postgres(ql)?://[^\s\"'`]+:[^\s\"'`]+@[^\s\"'`]+\.neon\.tech", text), f

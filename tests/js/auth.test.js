@@ -1,0 +1,191 @@
+// Tests for the account code. Run: node --test "tests/js/*.test.js"   (also run by pytest, tests/test_supabase_auth.py)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername, friendlyAuthError } from "../../frontend/js/auth-validation.js";
+import { createApi, createAuth, getAuth } from "../../frontend/js/auth.js";
+import { createAccountStore, createGuestStore, getStore } from "../../frontend/js/storage.js";
+
+// ---------- fake server ----------
+/** api(method, path, body) that records calls and answers from `replies`, e.g. { "POST login": [401, {...}] }. */
+function fakeApi(replies = {}) {
+  const calls = [];
+  const api = async (method, path, body) => {
+    calls.push([method, path, body]);
+    const [status, data] = replies[`${method} ${path}`] ?? [200, { user: null }];
+    return { status, data };
+  };
+  api.calls = calls;
+  return api;
+}
+const USER = { username: "rahaf", email: "s@example.com", currency: "ILS" };
+
+// ---------- validation ----------
+test("username rules", () => {
+  assert.equal(checkUsername("rahaf_24"), "");
+  assert.equal(checkUsername("רהף"), "");
+  assert.notEqual(checkUsername(""), "");
+  assert.notEqual(checkUsername("ab"), "");
+  assert.notEqual(checkUsername("a".repeat(31)), "");
+  assert.notEqual(checkUsername("has space"), "");
+  assert.notEqual(checkUsername("<script>"), "");
+});
+
+test("email and password rules", () => {
+  assert.equal(checkEmail("student@example.com"), "");
+  assert.notEqual(checkEmail("student@"), "");
+  assert.notEqual(checkEmail(""), "");
+  assert.equal(checkPassword("12345678"), "");
+  assert.notEqual(checkPassword("1234567"), "");
+  assert.notEqual(checkPassword("x".repeat(73)), "");
+  assert.equal(checkPasswordsMatch("abcdefgh", "abcdefgh"), "");
+  assert.notEqual(checkPasswordsMatch("abcdefgh", "abcdefgX"), "");
+});
+
+test("server error codes become Hebrew messages", () => {
+  assert.equal(friendlyAuthError("invalid_credentials"), "האימייל או הסיסמה לא נכונים.");
+  assert.match(friendlyAuthError("username_taken"), /תפוס/);
+  assert.match(friendlyAuthError("too_many_attempts"), /יותר מדי/);
+  for (const unknown of ["something_new", undefined, "toString"]) assert.equal(friendlyAuthError(unknown), "משהו לא הסתדר. נסו שוב.");
+});
+
+// ---------- talking to the server ----------
+test("requests are JSON, stay on this site, and never put data in the address", async () => {
+  let seen;
+  const api = createApi(async (url, options) => { seen = { url, options }; return Response.json({ ok: true }); }, "https://site.test/api/");
+  assert.deepEqual(await api("POST", "login", { email: "s@example.com" }), { status: 200, data: { ok: true } });
+  assert.equal(seen.url, "https://site.test/api/login");
+  assert.equal(seen.options.credentials, "same-origin");
+  assert.equal(seen.options.headers["Content-Type"], "application/json");
+  assert.equal(seen.options.body, '{"email":"s@example.com"}');
+});
+
+test("no internet gives a friendly message instead of a crash", async () => {
+  const api = createApi(async () => { throw new TypeError("Failed to fetch"); }, "https://site.test/api/");
+  const r = await createAuth(api).signIn({ email: "s@example.com", password: "x" });
+  assert.match(r.message, /אין חיבור/);
+});
+
+test("a site without a server (GitHub Pages) stays in guest mode", async () => {
+  const page404 = async () => new Response("<html>Not found</html>", { status: 404, headers: { "Content-Type": "text/html" } });
+  assert.equal(await getAuth(createApi(page404, "https://site.test/api/")), null);
+});
+
+test("a server problem is reported, not treated as guest mode", async () => {
+  const down = fakeApi({ "GET me": [503, { error: "unavailable" }] });
+  await assert.rejects(getAuth(down), /לא זמין/);
+  await assert.rejects(getStore(createAuth(down)), /לא זמין/);
+});
+
+// ---------- auth flow ----------
+test("sign-up sends trimmed details", async () => {
+  const api = fakeApi({ "POST signup": [201, { user: USER }] });
+  assert.deepEqual(await createAuth(api).signUp({ username: " rahaf ", email: " s@example.com ", password: " goodpass1" }), { ok: true });
+  assert.deepEqual(api.calls, [["POST", "signup", { username: "rahaf", email: "s@example.com", password: " goodpass1" }]]);
+});
+
+test("sign-up with bad input never reaches the server", async () => {
+  const api = fakeApi();
+  assert.equal((await createAuth(api).signUp({ username: "ab", email: "s@example.com", password: "goodpass1" })).ok, false);
+  assert.equal(api.calls.length, 0);
+});
+
+test("sign-up with a taken username shows a friendly message", async () => {
+  const api = fakeApi({ "POST signup": [409, { error: "username_taken" }] });
+  const r = await createAuth(api).signUp({ username: "taken", email: "s@example.com", password: "goodpass1" });
+  assert.equal(r.ok, false);
+  assert.match(r.message, /תפוס/);
+});
+
+test("login: success and wrong password", async () => {
+  assert.deepEqual(await createAuth(fakeApi()).signIn({ email: "s@example.com", password: "x" }), { ok: true });
+  const bad = fakeApi({ "POST login": [401, { error: "invalid_credentials" }] });
+  assert.deepEqual(await createAuth(bad).signIn({ email: "s@example.com", password: "wrong" }),
+    { ok: false, message: "האימייל או הסיסמה לא נכונים." });
+});
+
+test("current user, logout and deleting the account", async () => {
+  const api = fakeApi({ "GET me": [200, { user: USER }] });
+  const a = createAuth(api);
+  assert.deepEqual(await a.getUser(), USER);
+  assert.deepEqual(await a.signOut(), { ok: true });
+  assert.equal((await a.deleteAccount("")).ok, false);
+  assert.deepEqual(await a.deleteAccount("goodpass1"), { ok: true });
+  assert.deepEqual(api.calls.slice(1), [["POST", "logout", undefined], ["DELETE", "me", { password: "goodpass1" }]]);
+});
+
+// ---------- storage ----------
+function memoryStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+test("guest mode keeps income, expenses and goal in this browser", async () => {
+  const s = createGuestStore(memoryStorage());
+  assert.equal(s.mode, "guest");
+  assert.equal(await s.getIncome(), 0);
+  await s.setIncome(430000);
+  const e = await s.addExpense({ name: "שכר דירה", amount: 220000, kind: "essential" });
+  await s.addExpense({ name: "בילויים", amount: 20000, kind: "flexible" });
+  await s.setGoal({ name: "מחשב", target: 600000, deadline: "2027-06-20" });
+  assert.equal(await s.getIncome(), 430000);
+  assert.equal((await s.listExpenses()).length, 2);
+  await s.removeExpense(e.id);
+  assert.deepEqual((await s.listExpenses()).map((x) => x.name), ["בילויים"]);
+  assert.equal((await s.getGoal()).target, 600000);
+});
+
+test("money must be whole agorot: floats, negatives and huge values are rejected", async () => {
+  const s = createGuestStore(memoryStorage());
+  await assert.rejects(s.setIncome(4300.5), RangeError);
+  await assert.rejects(s.setIncome(-1), RangeError);
+  await assert.rejects(s.setIncome(1_000_000_001), RangeError);
+  await assert.rejects(s.addExpense({ name: "x", amount: 100, kind: "other" }), RangeError);
+  await assert.rejects(s.setGoal({ name: "x", target: 0, deadline: "2027-01-01" }), RangeError);
+});
+
+test("broken guest data in the browser doesn't crash the app", async () => {
+  const st = memoryStorage();
+  st.setItem("pocketwise.guest.v1", "{not json");
+  assert.equal(await createGuestStore(st).getIncome(), 0);
+});
+
+test("account mode uses the server, checks money first, and never sends a user id", async () => {
+  const food = { name: "אוכל", amount: 80000, kind: "essential" };
+  const api = fakeApi({
+    "GET income": [200, { income: 430000 }],
+    "GET expenses": [200, { expenses: [{ id: "e1", ...food }] }],
+    "POST expenses": [201, { expense: { id: "e1", ...food } }],
+    "GET goal": [200, { goal: null }],
+  });
+  const s = createAccountStore(api);
+  assert.equal(s.mode, "account");
+  await s.setIncome(430000);
+  assert.equal(await s.getIncome(), 430000);
+  assert.equal((await s.addExpense({ ...food, user_id: "someone-else" })).id, "e1");
+  assert.equal((await s.listExpenses()).length, 1);
+  await s.setGoal({ name: "מחשב", target: 600000, deadline: "2027-06-20", user_id: "someone-else" });
+  assert.equal(await s.getGoal(), null);
+  await s.removeExpense("e1");
+  assert.deepEqual(api.calls.at(-1).slice(0, 2), ["DELETE", "expenses/e1"]);
+  for (const [, , body] of api.calls) assert.ok(!body || !("user_id" in body), "no user id sent from the browser");
+  const before = api.calls.length;
+  await assert.rejects(s.setIncome(1.5), RangeError);
+  assert.equal(api.calls.length, before);
+});
+
+test("an expired session is reported when saving", async () => {
+  const s = createAccountStore(fakeApi({ "PUT income": [401, { error: "login_required" }] }));
+  await assert.rejects(s.setIncome(100), /להתחבר מחדש/);
+});
+
+test("guest and account stores have the same methods", () => {
+  const guestOnly = ["exportAll", "clear"];
+  assert.deepEqual(Object.keys(createAccountStore(fakeApi())), Object.keys(createGuestStore(memoryStorage())).filter((k) => !guestOnly.includes(k)));
+});
+
+test("getStore: guest when not logged in, account when logged in", async () => {
+  globalThis.localStorage = memoryStorage();
+  assert.equal((await getStore(null)).mode, "guest");
+  assert.equal((await getStore(createAuth(fakeApi()))).mode, "guest");
+  assert.equal((await getStore(createAuth(fakeApi({ "GET me": [200, { user: USER }] })))).mode, "account");
+});

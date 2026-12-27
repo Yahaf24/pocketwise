@@ -17,16 +17,27 @@
   ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
   a { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px;
       color: var(--accent); font-weight: 700; text-decoration: none; }
+  a.main { background: var(--accent); color: var(--surface); }
   a:hover, a:focus-visible { border-color: var(--accent); }
 </style>
 </head>
 <body>
 <main>
   <h1>PocketWise</h1>
-  <p>מתכנן תקציב ויעד חיסכון לסטודנטים. האפליקציה עצמה עדיין בבנייה; כאן אפשר לנסות את ההדגמות.</p>
+  <p>מתכנן תקציב ויעד חיסכון לסטודנטים: כמה נשאר לי בחודש, האם אגיע ליעד בזמן, ואם לא, מה אפשר להתאים.</p>
+  <ul>
+    <li><a class="main" href="plan.html">התקציב והיעד שלי</a></li>
+  </ul>
+  <p>הדגמות של החגיגה כשמגיעים ליעד:</p>
   <ul>
     <li><a href="demo/money-rain.html">הדגמה: גשם כסף כשמגיעים ליעד</a></li>
     <li><a href="demo/goal-light.html">הדגמה: אור ירוק ואורות מסיבה כשמגיעים ליעד</a></li>
+  </ul>
+  <p>אפשר להשתמש ב-PocketWise כאורח, בלי חשבון. עם חשבון, הנתונים שלכם נשמרים ונגישים מכל מכשיר.</p>
+  <ul>
+    <li><a href="auth/login.html">התחברות</a></li>
+    <li><a href="auth/signup.html">הרשמה</a></li>
+    <li><a href="auth/account.html">החשבון שלי</a></li>
   </ul>
 </main>
 </body>
