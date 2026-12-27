@@ -74,6 +74,10 @@ Note: this narrows CLAUDE.md rule 8 ("currency switching" out of scope) to "curr
 ## D10 — Interface language (Decided 22 Nov 2026)
 The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amounts are shown inside `dir="ltr"` so `₪1,234.50` never flips.
 
+## D14 — Arabic and English as additional languages (Proposed, needs team confirmation)
+On the first visit the user picks Hebrew, Arabic (right-to-left) or English (left-to-right); Hebrew stays the default (D10). A button on each page changes it later. The choice is saved in the browser, not in the account.
+The Hebrew text is the key and `frontend/js/ar.js`, `en.js` hold the translations; `tests/js/i18n.test.js` fails if a text is missing. Text typed by the user is not translated. The two demo pages stay in Hebrew.
+
 ## D11 — Green light and goal celebration (Proposed, needs team confirmation)
 `goal_light(status)` in `display.py` maps the `assess()` status to a light:
 
