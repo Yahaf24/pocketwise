@@ -9,6 +9,7 @@ import { friendlyAuthError } from "./auth-validation.js";
 const GUEST_KEY = "pocketwise.guest.v1";
 const MAX_AGOROT = 1_000_000_000; // ₪10,000,000 (D2)
 const KINDS = ["essential", "flexible"];
+const EXPENSE_GONE = "ההוצאה כבר לא קיימת. רעננו את הדף.";
 
 function checkAgorot(value, { min = 0 } = {}) {
   if (!Number.isSafeInteger(value) || value < min || value > MAX_AGOROT)
@@ -52,6 +53,13 @@ export function createGuestStore(storage = globalThis.localStorage) {
       const d = read(); d.expenses.push(e); write(d);
       return e;
     },
+    async updateExpense(id, expense) {
+      const checked = checkExpense(expense);
+      const d = read(), i = d.expenses.findIndex((e) => e.id === id);
+      if (i < 0) throw new Error(EXPENSE_GONE);
+      d.expenses[i] = { id, ...checked }; write(d);
+      return d.expenses[i];
+    },
     async removeExpense(id) { const d = read(); d.expenses = d.expenses.filter((e) => e.id !== id); write(d); },
     async getGoal() { return read().goal; },
     async setGoal(goal) { const d = read(); d.goal = checkGoal(goal); write(d); },
@@ -65,6 +73,7 @@ export function createGuestStore(storage = globalThis.localStorage) {
 export function createAccountStore(api) {
   const send = async (method, path, body) => {
     const { status, data } = await api(method, path, body);
+    if (status === 404 && path.startsWith("expenses/")) throw new Error(EXPENSE_GONE);
     if (status < 200 || status >= 300 || !data) throw new Error(friendlyAuthError(data?.error));
     return data;
   };
@@ -74,6 +83,9 @@ export function createAccountStore(api) {
     async setIncome(agorot) { checkAgorot(agorot); await send("PUT", "income", { income: agorot }); },
     async listExpenses() { return (await send("GET", "expenses")).expenses; },
     async addExpense(expense) { return (await send("POST", "expenses", checkExpense(expense))).expense; },
+    async updateExpense(id, expense) {
+      return (await send("PUT", `expenses/${encodeURIComponent(id)}`, checkExpense(expense))).expense;
+    },
     async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
     async getGoal() { return (await send("GET", "goal")).goal; },
     async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },

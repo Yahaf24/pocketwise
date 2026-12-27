@@ -2,43 +2,171 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="מתכנן תקציב ויעד חיסכון לסטודנטים">
 <title>PocketWise</title>
-<style>
-  :root { --bg: #F6F5EF; --surface: #FFFDF8; --line: #DCE0D8; --ink: #13213A; --muted: #4A5568; --accent: #1F6B57; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #101A2C; --surface: #17243A; --line: #2A3A55; --ink: #EEF1F6; --muted: #B4C0D3; --accent: #7FD1B9; color-scheme: dark; }
-  }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Nunito Sans", Arial, sans-serif;
-         line-height: 1.5; padding: 32px max(16px, env(safe-area-inset-left, 0px)); }
-  main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-  h1 { font-family: Rubik, Arial, sans-serif; margin: 0; }
-  p { margin: 0; color: var(--muted); }
-  ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
-  a { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px;
-      color: var(--accent); font-weight: 700; text-decoration: none; }
-  a.main { background: var(--accent); color: var(--surface); }
-  a:hover, a:focus-visible { border-color: var(--accent); }
-</style>
+<link rel="icon" href="img/logo.svg">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/goal-light.css">
+<link rel="stylesheet" href="css/plan.css">
 </head>
-<body>
-<main>
-  <h1>PocketWise</h1>
-  <p>מתכנן תקציב ויעד חיסכון לסטודנטים: כמה נשאר לי בחודש, האם אגיע ליעד בזמן, ואם לא, מה אפשר להתאים.</p>
-  <ul>
-    <li><a class="main" href="plan.html">התקציב והיעד שלי</a></li>
-  </ul>
-  <p>הדגמות של החגיגה כשמגיעים ליעד:</p>
-  <ul>
-    <li><a href="demo/money-rain.html">הדגמה: גשם כסף כשמגיעים ליעד</a></li>
-    <li><a href="demo/goal-light.html">הדגמה: אור ירוק ואורות מסיבה כשמגיעים ליעד</a></li>
-  </ul>
-  <p>אפשר להשתמש ב-PocketWise כאורח, בלי חשבון. עם חשבון, הנתונים שלכם נשמרים ונגישים מכל מכשיר.</p>
-  <ul>
-    <li><a href="auth/login.html">התחברות</a></li>
-    <li><a href="auth/signup.html">הרשמה</a></li>
-    <li><a href="auth/account.html">החשבון שלי</a></li>
-  </ul>
+<body class="app">
+<header class="top">
+  <a class="brand" href="#home"><img src="img/logo.svg" alt="" width="32" height="32">PocketWise</a>
+  <nav aria-label="תפריט ראשי">
+    <a href="#home"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#home"/></svg>בית</a>
+    <a href="#budget"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#budget"/></svg>תקציב</a>
+    <a href="#goal"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#goal"/></svg>יעד</a>
+    <a href="#settings"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#settings"/></svg>הגדרות</a>
+  </nav>
+</header>
+<main class="plan">
+  <div id="status" role="status" aria-live="polite" class="status"></div>
+
+  <section id="view-home" class="view" hidden>
+    <h1 tabindex="-1" id="greeting">הבית שלי</h1>
+    <div id="welcome" class="card" hidden>
+      <h2>כמה נשאר לי, ומתי אגיע ליעד?</h2>
+      <p>מתכנן תקציב ויעד חיסכון לסטודנטים. שלושה צעדים קצרים:</p>
+      <ol class="steps"><li>כמה כסף נכנס בחודש</li><li>מה ההוצאות הקבועות</li><li>על מה חוסכים ועד מתי</li></ol>
+      <div class="buttons"><a class="button primary" href="#budget">בואו נתחיל</a>
+        <button id="fill-example" type="button" class="secondary">לראות דוגמה</button></div>
+    </div>
+    <div id="overview" class="stack" hidden>
+      <section class="hero" aria-labelledby="balance-title">
+        <h2 id="balance-title">פנוי לי בכל חודש</h2>
+        <p id="balance"></p>
+        <div id="split" class="split" aria-hidden="true"></div>
+        <ul id="split-text" class="legend"></ul>
+      </section>
+      <div class="columns">
+        <section class="card" aria-labelledby="home-goal-title">
+          <h2 id="home-goal-title">היעד שלי</h2>
+          <div id="home-light" hidden></div>
+          <div id="home-goal" class="stack-small"></div>
+          <a class="button primary" href="#goal" id="home-goal-link">ליעד שלי</a>
+        </section>
+        <section class="card" aria-labelledby="home-expenses-title">
+          <h2 id="home-expenses-title">ההוצאות הגדולות</h2>
+          <ul id="home-expenses" class="expenses"></ul>
+          <a class="button secondary" href="#budget">לכל התקציב</a>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-budget" class="view" hidden>
+    <h1 tabindex="-1">התקציב שלי</h1>
+    <div class="columns">
+      <form id="income-form" class="card" novalidate>
+        <h2>הכנסה חודשית</h2>
+        <label for="income">כמה כסף נכנס בחודש, בממוצע?
+          <input id="income" name="income" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="4000" aria-describedby="income-error">
+          <span id="income-error" class="field-error"></span>
+        </label>
+        <button type="submit" class="primary">שמירת ההכנסה</button>
+        <dl id="summary"></dl>
+      </form>
+      <section class="card" aria-labelledby="expenses-title">
+        <h2 id="expenses-title">הוצאות חודשיות</h2>
+        <p id="no-expenses" class="muted">עוד אין הוצאות. כדאי להתחיל מהגדולות: שכר דירה, אוכל, תחבורה.</p>
+        <ul id="expenses" class="expenses"></ul>
+        <button id="add-expense" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת הוצאה</button>
+      </section>
+    </div>
+  </section>
+
+  <section id="view-goal" class="view" hidden>
+    <h1 tabindex="-1">יעד החיסכון שלי</h1>
+    <div class="columns">
+      <div class="stack">
+        <section class="card" aria-labelledby="goal-title">
+          <h2 id="goal-title">האם נגיע ליעד?</h2>
+          <div id="goal-light" hidden></div>
+          <div id="answer" class="stack-small" aria-live="polite"></div>
+        </section>
+        <section id="alternatives" class="stack" hidden>
+          <h2>אפשרויות להתאמת התוכנית</h2>
+          <div id="alternative-list" class="stack"></div>
+        </section>
+      </div>
+      <form id="goal-form" class="card" novalidate>
+        <h2>פרטי היעד</h2>
+        <label for="goal-name">על מה חוסכים?
+          <input id="goal-name" name="name" maxlength="60" autocomplete="off" placeholder="מחשב נייד" aria-describedby="goal-name-error">
+          <span id="goal-name-error" class="field-error"></span>
+        </label>
+        <div class="fields">
+          <label for="goal-target">כמה צריך?
+            <input id="goal-target" name="target" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="goal-target-error">
+            <span id="goal-target-error" class="field-error"></span>
+          </label>
+          <label for="goal-saved">כמה כבר חסכתם?
+            <input id="goal-saved" name="saved" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="0" aria-describedby="goal-saved-error">
+            <span id="goal-saved-error" class="field-error"></span>
+          </label>
+        </div>
+        <label for="goal-deadline">עד מתי?
+          <input id="goal-deadline" name="deadline" type="date" aria-describedby="goal-deadline-error">
+          <span id="goal-deadline-error" class="field-error"></span>
+        </label>
+        <button type="submit" class="primary">שמירת היעד</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="view-settings" class="view" hidden>
+    <h1 tabindex="-1">הגדרות</h1>
+    <div class="columns">
+      <section class="card">
+        <h2>החשבון שלי</h2>
+        <p id="mode"></p>
+        <div id="guest-links" class="buttons" hidden>
+          <a class="button primary" href="auth/signup.html">הרשמה</a><a class="button secondary" href="auth/login.html">התחברות</a>
+        </div>
+        <div id="member-links" class="buttons" hidden><a class="button secondary" href="auth/account.html">ניהול החשבון והתנתקות</a></div>
+      </section>
+      <section class="card">
+        <h2>חגיגה כשמגיעים ליעד</h2>
+        <label class="choice"><input id="celebrations" type="checkbox"> להציג אנימציות של חגיגה</label>
+        <div class="links"><a href="demo/money-rain.html">הדגמה: גשם כסף</a><a href="demo/goal-light.html">הדגמה: אורות ומסיבה</a></div>
+      </section>
+    </div>
+  </section>
 </main>
+
+<dialog id="expense-dialog" aria-labelledby="expense-title">
+  <form id="expense-form" novalidate>
+    <h2 id="expense-title"></h2>
+    <p id="expense-status" class="status error" role="alert"></p>
+    <label for="expense-name">שם ההוצאה
+      <input id="expense-name" name="name" maxlength="60" autocomplete="off" aria-describedby="expense-name-error">
+      <span id="expense-name-error" class="field-error"></span>
+    </label>
+    <label for="expense-amount">סכום בחודש
+      <input id="expense-amount" name="amount" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="expense-amount-error">
+      <span id="expense-amount-error" class="field-error"></span>
+    </label>
+    <fieldset>
+      <legend>סוג</legend>
+      <label class="choice"><input type="radio" name="kind" value="essential" checked> חיונית (שכר דירה, אוכל)</label>
+      <label class="choice"><input type="radio" name="kind" value="flexible"> גמישה (בילויים, מנויים)</label>
+    </fieldset>
+    <div class="buttons"><button type="submit" class="primary">שמירה</button>
+      <button id="expense-cancel" type="button" class="secondary">ביטול</button>
+      <button id="expense-remove" type="button" class="danger">הסרת ההוצאה</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">לעדכן את היעד?</h2>
+  <p id="confirm-text"></p>
+  <p class="muted">שום דבר לא ישתנה בלי האישור שלכם.</p>
+  <form method="dialog" class="buttons">
+    <button value="yes" class="primary">כן, לעדכן</button>
+    <button value="no" class="secondary">לא עכשיו</button>
+  </form>
+</dialog>
+<script type="module">import { initPlan } from "./js/plan.js"; initPlan();</script>
 </body>
 </html>

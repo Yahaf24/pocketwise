@@ -53,7 +53,7 @@ From Nahla's design we keep the idea of a UUID user id, whole-number amounts, an
 | DELETE | `/api/me` | Delete the account and all its data (asks for the password) |
 | GET, PUT | `/api/income` | Monthly income |
 | GET, POST | `/api/expenses` | List or add expenses |
-| DELETE | `/api/expenses/<id>` | Remove an expense |
+| PUT, DELETE | `/api/expenses/<id>` | Change or remove an expense |
 | GET, PUT | `/api/goal` | The savings goal |
 
 ## Security

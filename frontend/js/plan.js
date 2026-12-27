@@ -1,16 +1,20 @@
-// Budget and goal screen (frontend/plan.html). It reads the forms, saves through storage.js (this browser for
-// guests, the server for accounts) and shows what engine.js calculates. No amount is calculated here.
+// The app (frontend/index.html): home, budget, goal and settings screens in one page. It reads the forms, saves through
+// storage.js (this browser for guests, the server for accounts) and shows what engine.js calculates. No amount is calculated here.
 // The goal changes only when the user saves the form or confirms an alternative (CLAUDE.md rules 3 and 4).
 
 import { getAuth } from "./auth.js";
 import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, formatMoney, goalLight, monthlySummary, parseAmount } from "./engine.js";
 import { renderGoalLight } from "./goal-light.js";
+import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { getStore } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = "צריך למלא סכום, למשל 1200 או 49.90.";
 
+const VIEWS = ["home", "budget", "goal", "settings"];
+
 let store;
+let editing = null; // the expense open in the window, or null when adding a new one
 let state = { income: 0, expenses: [], goal: null };
 
 /** Today in the user's own time zone. */
@@ -53,8 +57,32 @@ function validate(checks) {
   return !first;
 }
 
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `img/icons.svg#${name}`);
+  svg.append(use);
+  return svg;
+}
+
+/** Show the screen named in the address (index.html#budget). `moved` = the user switched screens. */
+function showView(moved) {
+  const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  for (const view of VIEWS) $(`view-${view}`).hidden = view !== name;
+  for (const link of document.querySelectorAll("nav a")) {
+    if (link.hash === `#${name}`) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (!moved) return;
+  say("");
+  scrollTo(0, 0);
+  $(`view-${name}`).querySelector("h1").focus({ preventScroll: true });
+}
+
 /** Run a save, then reload everything from where it was saved, so the screen shows what is really stored. */
-async function save(button, action, done) {
+async function save(button, action, done, showError = (text) => say(text, "error")) {
   button.disabled = true;
   try {
     await action();
@@ -62,7 +90,7 @@ async function save(button, action, done) {
     say(done);
     return true;
   } catch (e) {
-    say(e instanceof RangeError ? "אחד הפרטים לא תקין. בדקו ונסו שוב." : e.message || "השמירה לא הצליחה. נסו שוב.", "error");
+    showError(e instanceof RangeError ? "אחד הפרטים לא תקין. בדקו ונסו שוב." : e.message || "השמירה לא הצליחה. נסו שוב.");
     return false;
   } finally {
     button.disabled = false;
@@ -78,43 +106,72 @@ async function load() {
 // ---------- results ----------
 function render() {
   const { income, expenses, goal } = state;
-  $("example").hidden = Boolean(income || expenses.length || goal);
-
-  $("expenses").replaceChildren(...expenses.map((e) => {
-    const flexible = e.kind === "flexible";
-    const remove = el("button", "secondary remove", "הסרה");
-    remove.type = "button";
-    remove.setAttribute("aria-label", `הסרת ההוצאה ${e.name}`);
-    remove.addEventListener("click", () => save(remove, () => store.removeExpense(e.id), "ההוצאה הוסרה."));
-    return el("li", "", el("span", "name", e.name), el("span", flexible ? "badge flexible" : "badge", flexible ? "גמישה" : "חיונית"),
-      money(e.amount), remove);
-  }));
+  const empty = !(income || expenses.length || goal);
+  $("welcome").hidden = !empty;
+  $("overview").hidden = empty;
 
   const s = monthlySummary(income, expenses);
-  $("balance").replaceChildren(money(s.balance));
-  $("balance").classList.toggle("short", s.balance < 0);
-  $("summary").replaceChildren(...[["הכנסה", s.income], ["הוצאות חיוניות", s.essential], ["הוצאות גמישות", s.flexible]]
+  const rows = [["essential", "חיוניות", s.essential], ["flexible", "גמישות", s.flexible], ["free", "פנוי", Math.max(s.balance, 0)]];
+  const whole = Math.max(income, s.total_expenses, 1);
+  $("balance-title").textContent = s.balance < 0 ? "כרגע חסר לי בכל חודש" : "פנוי לי בכל חודש";
+  $("balance").replaceChildren(money(Math.abs(s.balance)));
+  $("split").replaceChildren(...rows.map(([kind, , value]) => {
+    const part = el("span", kind);
+    part.style.width = `${(100 * value) / whole}%`; // only the bar's width; the amounts come from the engine
+    return part;
+  }));
+  $("split-text").replaceChildren(...rows.map(([kind, label, value]) => el("li", kind, `${label} `, money(value))));
+  $("summary").replaceChildren(...[["הוצאות חיוניות", s.essential], ["הוצאות גמישות", s.flexible], ["פנוי בכל חודש", s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
-  $("goal-light").hidden = !goal;
+  $("no-expenses").hidden = expenses.length > 0;
+  $("expenses").replaceChildren(...expenses.map((e) => expenseRow(e, true)));
+  $("home-expenses").replaceChildren(...(expenses.length
+    ? [...expenses].sort((a, b) => b.amount - a.amount).slice(0, 4).map((e) => expenseRow(e, false))
+    : [el("li", "muted", "עוד אין הוצאות.")]));
+
+  $("goal-light").hidden = $("home-light").hidden = !goal;
+  $("home-goal-link").textContent = goal ? "ליעד שלי" : "הגדרת יעד";
   if (!goal) {
     $("answer").replaceChildren(el("p", "muted", "אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן."));
+    $("home-goal").replaceChildren(el("p", "muted", "על מה הייתם רוצים לחסוך? נבדוק יחד אם אפשר להגיע לזה בזמן."));
     $("alternatives").hidden = true;
     return;
   }
   const a = assess(income, expenses, { target: goal.target, saved: goal.initialSaved, deadline: goal.deadline }, today());
-  renderGoalLight($("goal-light"), goalLight(a.status));
+  const light = goalLight(a.status);
+  renderGoalLight($("goal-light"), light);
+  renderGoalLight($("home-light"), light, { previousLight: light }); // the same light, without celebrating twice
+  $("home-goal").replaceChildren(...goalProgress(a, goal), ...(a.status === FEASIBLE
+    ? [el("p", "", "לחסוך ", el("strong", "", money(a.required_monthly)), ` בחודש, עוד ${months(a.months)}.`)] : []));
   renderAnswer(a, goal);
   renderAlternatives(a, goal);
 }
 
-function renderAnswer(a, goal) {
-  const lines = [el("p", "", el("strong", "", goal.name), ": ", money(a.target), ` עד ${showDate(goal.deadline)}`)];
+function expenseRow(e, editable) {
+  const flexible = e.kind === "flexible";
+  const row = el("li", "", el("span", flexible ? "tile flex" : "tile", icon(e.kind)),
+    el("span", "name", e.name, el("small", "", flexible ? "גמישה" : "חיונית")), money(e.amount));
+  if (editable) {
+    const edit = el("button", "edit", icon("edit"));
+    edit.type = "button";
+    edit.setAttribute("aria-label", `עריכת ההוצאה ${e.name}`);
+    edit.addEventListener("click", () => openExpense(e));
+    row.append(edit);
+  }
+  return row;
+}
+
+function goalProgress(a, goal) {
   const bar = el("div", "progress", el("span"));
   bar.setAttribute("aria-hidden", "true");
   bar.firstChild.style.width = `${Math.min(100, (100 * a.saved) / a.target)}%`;
-  lines.push(bar, el("p", "muted", "נחסכו ", money(a.saved), " מתוך ", money(a.target)));
+  return [el("p", "", el("strong", "", goal.name), ": ", money(a.target), ` עד ${showDate(goal.deadline)}`), bar,
+    el("p", "muted", "נחסכו ", money(a.saved), " מתוך ", money(a.target))];
+}
 
+function renderAnswer(a, goal) {
+  const lines = goalProgress(a, goal);
   if (a.status === ALREADY_ACHIEVED) {
     lines.push(el("p", "", "כל הסכום כבר נחסך. כל הכבוד!"));
   } else if (a.status === NEEDS_UPDATED_INFO) {
@@ -200,6 +257,19 @@ function fillForms() {
   fillGoalForm();
 }
 
+/** Open the window for a new expense, or for changing or removing an existing one. */
+function openExpense(expense) {
+  editing = expense;
+  $("expense-title").textContent = expense ? "עריכת הוצאה" : "הוצאה חדשה";
+  $("expense-name").value = expense?.name ?? "";
+  $("expense-amount").value = expense ? typed(expense.amount) : "";
+  $("expense-form").elements.kind.value = expense?.kind ?? "essential";
+  $("expense-remove").hidden = !expense;
+  $("expense-status").textContent = "";
+  validate([[$("expense-name"), ""], [$("expense-amount"), ""]]);
+  $("expense-dialog").showModal();
+}
+
 function setUpForms() {
   const onSubmit = (id, handler) => $(id).addEventListener("submit", (event) => {
     event.preventDefault();
@@ -211,16 +281,20 @@ function setUpForms() {
     if (validate([[$("income"), income === null ? AMOUNT_HELP : ""]])) save(button, () => store.setIncome(income), "ההכנסה נשמרה.");
   });
 
-  onSubmit("expense-form", async (form, button) => {
+  onSubmit("expense-form", (form, button) => {
     const name = $("expense-name").value.trim(), amount = parseAmount($("expense-amount").value);
     if (!validate([[$("expense-name"), name ? "" : "צריך לתת שם להוצאה."],
       [$("expense-amount"), amount === null ? AMOUNT_HELP : ""]])) return;
-    const kind = form.elements.kind.value;
-    if (await save(button, () => store.addExpense({ name, amount, kind }), "ההוצאה נוספה.")) {
-      $("expense-name").value = $("expense-amount").value = "";
-      $("expense-name").focus();
-    }
+    const expense = { name, amount, kind: form.elements.kind.value }, id = editing?.id;
+    saveExpense(button, () => (id ? store.updateExpense(id, expense) : store.addExpense(expense)), id ? "ההוצאה עודכנה." : "ההוצאה נוספה.");
   });
+  const saveExpense = async (button, action, done) => {
+    if (await save(button, action, done, (text) => { $("expense-status").textContent = text; })) $("expense-dialog").close();
+  };
+  $("add-expense").addEventListener("click", () => openExpense(null));
+  $("expense-cancel").addEventListener("click", () => $("expense-dialog").close());
+  $("expense-remove").addEventListener("click", (event) =>
+    saveExpense(event.currentTarget, () => store.removeExpense(editing.id), "ההוצאה הוסרה."));
 
   onSubmit("goal-form", (form, button) => {
     const name = $("goal-name").value.trim(), target = parseAmount($("goal-target").value);
@@ -238,6 +312,18 @@ function setUpForms() {
   });
 }
 
+function setUpSettings(user) {
+  $("mode").textContent = user ? `מחוברים בתור ${user.username}. הנתונים נשמרים בחשבון ונגישים מכל מכשיר.`
+    : "מצב אורח: הנתונים נשמרים רק בדפדפן הזה. עם חשבון הם נגישים מכל מכשיר.";
+  if (user) $("greeting").textContent = `שלום, ${user.username}`;
+  $("guest-links").hidden = Boolean(user);
+  $("member-links").hidden = !user;
+  $("celebrations").checked = celebrationsEnabled();
+  $("celebrations").addEventListener("change", (event) => {
+    if (!setCelebrationsEnabled(event.currentTarget.checked)) say("הבחירה תקפה רק עד סגירת הדף.");
+  });
+}
+
 /** An invented student budget (profile "dana" in tests/vectors.json), offered only when nothing is saved yet. */
 async function saveExample() {
   await store.setIncome(400000);
@@ -252,7 +338,7 @@ export async function initPlan() {
     const auth = await getAuth();
     const user = auth ? await auth.getUser() : null;
     store = await getStore(auth);
-    $("mode").textContent = user ? `הנתונים נשמרים בחשבון של ${user.username}.` : "מצב אורח: הנתונים נשמרים רק בדפדפן הזה.";
+    setUpSettings(user);
     await load();
   } catch (e) {
     say(e.message, "error"); // never fall back to guest data when an account can't be reached
@@ -260,5 +346,6 @@ export async function initPlan() {
   }
   setUpForms();
   fillForms();
-  $("planner").hidden = false;
+  showView(false);
+  addEventListener("hashchange", () => showView(true));
 }

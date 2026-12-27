@@ -1,4 +1,4 @@
-/* PocketWise goal light (D11). Used by frontend/js/goal-light.js. Colors follow the app palette (accent #1F6B57 / #7FD1B9). */
+/* PocketWise goal light (D11). Used by frontend/js/goal-light.js. Green means the goal is on track or reached. */
 :root {
   --pw-green: #1F6B57;
   --pw-green-glow: rgba(31, 107, 87, 0.35);
