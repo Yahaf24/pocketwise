@@ -41,10 +41,10 @@ Mac/Linux: if `python` isn't found, change it to `python3` in `.claude/settings.
 
 ## What exists
 - `backend/pocketwise_engine/` — calculation engine (balance, months, feasibility, alternatives A/B/C, validation, rejections, contributions). Tested.
-- `frontend/index.html` — the app (Hebrew): home, budget, goal and settings screens, with whether the goal is reachable and three alternatives.
-- `backend/app/` — accounts server (Flask + Postgres): sign-up, login, saved income, expenses and goal. Online at https://pocketwise-production-f91ec0d4.up.railway.app. The `Dockerfile` is how Railway starts it.
+- `frontend/index.html` — the app (Hebrew): home, budget, goal and settings screens, with whether the goal is reachable, three alternatives to choose or reject, and the plan you confirmed.
+- `backend/app/` — accounts server (Flask + Postgres): sign-up, login, saved income, expenses, goal, savings and plan. Online at https://pocketwise-production-f91ec0d4.up.railway.app. The `Dockerfile` is how Railway starts it.
 - `frontend/auth/` — Hebrew account pages. Without the server the site works in guest mode.
 - `docs/DECISIONS.md` — calculation rules; items marked *Proposed* need team confirmation.
 - `design/stitch-review.md` — review of the first 4 Stitch screens.
 
-Not built yet: choosing and rejecting plans, password reset, AI explanations.
+Not built yet: password reset, AI explanations.

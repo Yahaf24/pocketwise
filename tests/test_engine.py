@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from pocketwise_engine import (
+    Goal,
     ValidationError,
     add_contribution,
     apply_flexible_reductions,
@@ -21,6 +22,7 @@ from pocketwise_engine import (
     add_months,
     monthly_summary,
     parse_date,
+    plan_months_left,
     plan_needs_review,
     planning_months,
     should_show_suggestion,
@@ -366,3 +368,44 @@ def test_saved_is_initial_plus_contributions():
     result = assess(income, expenses, goal.with_saved(goal.saved + total_contributed(contribs)), today)
     assert result["saved"] == goal.saved + ag("1200")
     assert result["status"] == "feasible"
+
+
+# ---------- D6: a confirmed plan is judged from the day it was confirmed ----------
+
+PLAN = {"monthly_contribution": ag("750"), "start": date(2026, 11, 8)}
+
+
+def review(today, saved="0", income="4000", target="6000", deadline=date(2027, 7, 8)):
+    """Dana's budget (balance 800 at income 4,000) with the 8-month plan of alternative A."""
+    goal = Goal("Laptop", ag(target), ag(saved), deadline)
+    result = assess(ag(income), dana_expenses(), goal, today)
+    return plan_needs_review(PLAN, result, goal, today), result["status"]
+
+
+def test_plan_still_fits_the_day_after_it_was_confirmed():
+    # Only 7 whole months are left, so a new assessment says "not feasible", but the plan is on schedule.
+    assert review(date(2026, 11, 9)) == (False, "not_feasible")
+    assert plan_months_left(PLAN["start"], date(2027, 7, 8), date(2026, 11, 9)) == 8
+
+
+@pytest.mark.parametrize("today, saved, needs_review", [
+    (date(2026, 12, 7), "0", False),       # the first month isn't over
+    (date(2026, 12, 8), "0", True),        # a month passed and nothing was saved
+    (date(2026, 12, 8), "750", False),
+    (date(2026, 12, 8), "749.99", True),
+    (date(2027, 7, 7), "5250", False),     # last month, less than a month to the deadline
+    (date(2027, 7, 8), "5250", True),      # the deadline came and the goal isn't reached
+    (date(2027, 9, 1), "6000", False),     # reached: nothing to review
+])
+def test_plan_review_follows_what_was_saved_since_the_start(today, saved, needs_review):
+    assert review(today, saved)[0] is needs_review
+
+
+def test_plan_review_when_the_budget_or_goal_changes():
+    day = date(2026, 11, 20)
+    assert review(day, income="3949")[0] is True, "749 free is less than 750"
+    assert review(day, income="3950")[0] is False
+    assert review(day, target="6000.01")[0] is True
+    assert review(day, target="5000")[0] is False
+    assert review(day, deadline=date(2027, 7, 7))[0] is True
+    assert review(day, deadline=date(2028, 1, 1))[0] is False

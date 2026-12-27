@@ -228,7 +228,7 @@ test("a guest budget is copied to the account without ids, and stays in the brow
   const api = fakeApi({ "POST import": [201, { ok: true }] });
   await createAccountStore(api).importBudget(await guest.exportAll());
   assert.deepEqual(api.calls, [["POST", "import", { income: 0, expenses: [{ name: "Rent", amount: 220000, kind: "essential" }],
-    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" }, contributions: [] }]]);
+    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" }, contributions: [], plan: null, rejections: [] }]]);
   assert.equal(hasBudget(await guest.exportAll()), true);
   const full = createAccountStore(fakeApi({ "POST import": [409, { error: "account_not_empty" }] }));
   await assert.rejects(full.importBudget(await guest.exportAll()), /כבר יש נתונים/);
@@ -260,4 +260,37 @@ test("savings are kept for guests and in accounts", async () => {
   assert.deepEqual(api.calls[3][2].contributions, [saving]);
   await guest.removeContribution(saving.id);
   assert.deepEqual(await guest.listContributions(), []);
+});
+
+test("a plan is confirmed all at once, for guests and in accounts", async () => {
+  const guest = createGuestStore(memoryStorage());
+  await guest.addExpense({ name: "Rent", amount: 180000, kind: "essential" });
+  await guest.addExpense({ name: "Coffee", amount: 25000, kind: "flexible" });
+  const [rent, coffee] = await guest.listExpenses();
+  const plan = { monthly: 75000, start: "2026-12-27", target: 500000, deadline: "2027-08-27", changes: [{ id: coffee.id, from: 25000, to: 10000 }] };
+  await assert.rejects(guest.confirmPlan(plan), /יעד/);
+  await guest.setGoal({ name: "Laptop", target: 600000, initialSaved: 7, deadline: "2027-06-20" });
+  await assert.rejects(guest.confirmPlan({ ...plan, changes: [...plan.changes, { id: rent.id, from: 180000, to: 1 }] }));
+  await assert.rejects(guest.confirmPlan({ ...plan, monthly: 0 }), RangeError);
+  assert.equal(await guest.getPlan(), null);
+  assert.equal((await guest.listExpenses())[1].amount, 25000);
+  await guest.confirmPlan(plan);
+  assert.deepEqual(await guest.getPlan(), { monthly: 75000, start: "2026-12-27" });
+  assert.deepEqual(await guest.getGoal(), { name: "Laptop", target: 500000, initialSaved: 7, deadline: "2027-08-27" });
+  assert.deepEqual((await guest.listExpenses()).map((e) => e.amount), [180000, 10000]);
+  await assert.rejects(guest.confirmPlan(plan), /ההוצאות השתנו/);
+  await guest.rejectSuggestion({ type: "alt_a", fingerprint: "0123456789abcdef" });
+  await guest.rejectSuggestion({ type: "alt_a", fingerprint: "fedcba9876543210" });
+  assert.deepEqual(await guest.listRejections(), [{ type: "alt_a", fingerprint: "fedcba9876543210" }]);
+  await guest.removePlan();
+  assert.equal(await guest.getPlan(), null);
+
+  const api = fakeApi({ "GET plan": [200, { plan: null }], "GET rejections": [200, { rejections: [] }] });
+  const account = createAccountStore(api);
+  await account.confirmPlan(plan);
+  await account.rejectSuggestion({ type: "alt_b", fingerprint: "0123456789abcdef" });
+  await account.removePlan();
+  assert.equal(await account.getPlan(), null);
+  assert.deepEqual(await account.listRejections(), []);
+  assert.deepEqual(api.calls.slice(0, 3), [["PUT", "plan", plan], ["PUT", "rejections/alt_b", { fingerprint: "0123456789abcdef" }], ["DELETE", "plan", undefined]]);
 });

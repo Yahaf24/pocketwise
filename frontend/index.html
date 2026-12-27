@@ -93,6 +93,11 @@
           <div id="goal-light" hidden></div>
           <div id="answer" class="stack-small" aria-live="polite"></div>
         </section>
+        <section id="my-plan" class="card" aria-labelledby="my-plan-title" hidden>
+          <h2 id="my-plan-title">התוכנית שלי</h2>
+          <div id="my-plan-text" class="stack-small"></div>
+          <button id="remove-plan" type="button" class="secondary">ביטול התוכנית</button>
+        </section>
         <section id="savings" class="card" aria-labelledby="savings-title" hidden>
           <h2 id="savings-title">החיסכון שלי</h2>
           <ul id="savings-list" class="expenses"></ul>
@@ -101,6 +106,7 @@
         <section id="alternatives" class="stack" hidden>
           <h2>אפשרויות להתאמת התוכנית</h2>
           <div id="alternative-list" class="stack"></div>
+          <button id="compare-again" type="button" class="secondary" hidden>להשוות שוב את כל האפשרויות</button>
         </section>
       </div>
       <form id="goal-form" class="card" novalidate>
@@ -192,6 +198,19 @@
     </label>
     <div class="buttons"><button type="submit" class="primary">שמירה</button>
       <button id="saving-cancel" type="button" class="secondary">ביטול</button></div>
+  </form>
+</dialog>
+
+<dialog id="cuts-dialog" aria-labelledby="cuts-title">
+  <form id="cuts-form" novalidate>
+    <h2 id="cuts-title">איפה נוח לכם להוריד?</h2>
+    <p id="cuts-text"></p>
+    <p id="cuts-status" class="status error" role="alert"></p>
+    <div id="cuts-list" class="stack-small"></div>
+    <p id="cuts-total" aria-live="polite"></p>
+    <p class="muted">ההוצאות ישתנו רק אחרי האישור שלכם. הוצאות חיוניות לא משתנות.</p>
+    <div class="buttons"><button type="submit" class="primary">לאשר ולעדכן</button>
+      <button id="cuts-cancel" type="button" class="secondary">לא עכשיו</button></div>
   </form>
 </dialog>
 
