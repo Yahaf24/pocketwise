@@ -1,96 +1,77 @@
-// PocketWise accounts (D12) through Supabase Auth.
-// Supabase stores and checks passwords (hashed on their side); this code never stores or logs a password.
-// Sessions persist in this browser (supabase-js keeps them in localStorage and refreshes the token),
-// so a user stays logged in until they log out.
+// PocketWise accounts through our own server (backend/app/, docs/NEON-SERVER-PLAN.md).
+// The server stores passwords only as hashes. The session is an HttpOnly cookie that JavaScript can't read,
+// so a user stays logged in on this browser until they log out (up to 30 days).
 //
-// createAuth(client) holds the logic and takes any object with the supabase-js `auth` API, so tests can
-// pass a fake client. getAuth() builds the real client from supabase-config.js, or returns null when the
-// project isn't configured yet (guest mode only).
+// createApi(fetch) talks to the server; createAuth(api) holds the logic, so tests can pass a fake api.
+// getAuth() returns null when the site has no accounts server (for example on GitHub Pages): guest mode only.
 
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 import { checkEmail, checkPassword, checkUsername, friendlyAuthError } from "./auth-validation.js";
 
-const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
+const API_URL = new URL("../api/", import.meta.url).href; // this file is served as /js/auth.js
 
-export function isConfigured() {
-  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-}
-
-/** Address of a page in frontend/auth/, so email links come back to this site (local or GitHub Pages). */
-export function authPageUrl(page) {
-  return new URL(`../auth/${page}`, import.meta.url).href; // this file is frontend/js/auth.js
+/** request(method, path, body) -> { status, data }. `data` is null when the reply isn't JSON. */
+export function createApi(fetchFn = globalThis.fetch, base = API_URL) {
+  return async function request(method, path, body) {
+    const options = { method, credentials: "same-origin", cache: "no-store" };
+    if (method !== "GET") {
+      options.headers = { "Content-Type": "application/json" };
+      options.body = JSON.stringify(body ?? {});
+    }
+    let response;
+    try {
+      response = await fetchFn(new URL(path, base).href, options);
+    } catch {
+      return { status: 0, data: { error: "network" } };
+    }
+    const isJson = (response.headers.get("Content-Type") ?? "").includes("application/json");
+    return { status: response.status, data: isJson ? await response.json() : null };
+  };
 }
 
 const fail = (message) => ({ ok: false, message });
 
-export function createAuth(client, { pageUrl = authPageUrl } = {}) {
-  const auth = client.auth;
+export function createAuth(api) {
+  const send = async (method, path, body) => {
+    const { status, data } = await api(method, path, body);
+    return status >= 200 && status < 300 && data ? { ok: true } : fail(friendlyAuthError(data?.error));
+  };
   return {
-    client,
+    api,
 
     async signUp({ username, email, password }) {
       const bad = checkUsername(username) || checkEmail(email) || checkPassword(password);
-      if (bad) return fail(bad);
-      const { data, error } = await auth.signUp({
-        email: email.trim(),
-        password,
-        options: { data: { username: username.trim() }, emailRedirectTo: pageUrl("login.html") },
-      });
-      if (error) return fail(friendlyAuthError(error));
-      // With email confirmation on (Supabase default) there is no session until the user clicks the link.
-      return { ok: true, needsEmailConfirmation: !data.session };
+      return bad ? fail(bad) : send("POST", "signup", { username: username.trim(), email: email.trim(), password });
     },
 
     async signIn({ email, password }) {
       const bad = checkEmail(email) || (password ? "" : "צריך למלא סיסמה.");
-      if (bad) return fail(bad);
-      const { error } = await auth.signInWithPassword({ email: email.trim(), password });
-      return error ? fail(friendlyAuthError(error)) : { ok: true };
+      return bad ? fail(bad) : send("POST", "login", { email: email.trim(), password });
     },
 
-    async signOut() {
-      const { error } = await auth.signOut();
-      return error ? fail(friendlyAuthError(error)) : { ok: true };
+    signOut: () => send("POST", "logout"),
+
+    /** Deletes the account and everything saved in it. The password is asked again. */
+    async deleteAccount(password) {
+      return password ? send("DELETE", "me", { password }) : fail("צריך למלא סיסמה.");
     },
 
-    /** Always reports success for a valid email, so the page never reveals whether an account exists. */
-    async requestPasswordReset(email) {
-      const bad = checkEmail(email);
-      if (bad) return fail(bad);
-      const { error } = await auth.resetPasswordForEmail(email.trim(), { redirectTo: pageUrl("reset-password.html") });
-      if (error && (error.status === 429 || String(error.code).includes("rate_limit"))) return fail(friendlyAuthError(error));
-      return { ok: true };
-    },
-
-    /** Set a new password. Works only inside the session opened by the reset link. */
-    async updatePassword(password) {
-      const bad = checkPassword(password);
-      if (bad) return fail(bad);
-      const { error } = await auth.updateUser({ password });
-      return error ? fail(friendlyAuthError(error)) : { ok: true };
-    },
-
+    /** { username, email, currency }, or null for a guest. Throws when the server can't answer, so a
+     *  logged-in user is never mistaken for a guest because of a short connection problem. */
     async getUser() {
-      const { data } = await auth.getSession();
-      return data?.session?.user ?? null;
-    },
-
-    onChange(callback) {
-      const { data } = auth.onAuthStateChange((event, session) => callback(event, session?.user ?? null));
-      return () => data?.subscription?.unsubscribe();
+      const { status, data } = await api("GET", "me");
+      if (status !== 200 || !data) throw new Error(friendlyAuthError(data?.error));
+      return data.user;
     },
   };
 }
 
 let cached;
-/** The app's auth object, or null when Supabase isn't configured (guest mode only). */
-export async function getAuth() {
-  if (!isConfigured()) return null;
-  if (!cached) {
-    cached = import(SUPABASE_JS).then(({ createClient }) =>
-      createAuth(createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-      })));
-  }
+/** The app's auth object, or null when this site has no accounts server (guest mode only). */
+export async function getAuth(api = createApi()) {
+  if (cached) return cached;
+  const { status, data } = await api("GET", "me");
+  if (status !== 0 && !data) return null; // a static host answers with an HTML "not found" page
+  if (status !== 200) throw new Error(friendlyAuthError(data.error));
+  cached = createAuth(api);
   return cached;
 }

@@ -1,0 +1,4 @@
+# For working on the project: the server plus test tools
+-r requirements.txt
+pytest>=8.0
+pgserver>=0.1.4

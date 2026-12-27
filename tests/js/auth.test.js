@@ -1,27 +1,23 @@
-// Tests for the account code. Run: node --test tests/js   (also run by pytest, tests/test_supabase_auth.py)
+// Tests for the account code. Run: node --test "tests/js/*.test.js"   (also run by pytest, tests/test_supabase_auth.py)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername, friendlyAuthError } from "../../frontend/js/auth-validation.js";
-import { authPageUrl, createAuth, isConfigured } from "../../frontend/js/auth.js";
+import { createApi, createAuth, getAuth } from "../../frontend/js/auth.js";
 import { createAccountStore, createGuestStore, getStore } from "../../frontend/js/storage.js";
 
-// ---------- fake Supabase client ----------
-function fakeClient({ session = null, errors = {} } = {}) {
+// ---------- fake server ----------
+/** api(method, path, body) that records calls and answers from `replies`, e.g. { "POST login": [401, {...}] }. */
+function fakeApi(replies = {}) {
   const calls = [];
-  const rec = (name, result) => (...args) => { calls.push([name, ...args]); return Promise.resolve(result); };
-  return {
-    calls,
-    auth: {
-      signUp: rec("signUp", errors.signUp ? { data: {}, error: errors.signUp } : { data: { session: null, user: { id: "u1" } }, error: null }),
-      signInWithPassword: rec("signIn", { data: {}, error: errors.signIn ?? null }),
-      signOut: rec("signOut", { error: null }),
-      resetPasswordForEmail: rec("reset", { data: {}, error: errors.reset ?? null }),
-      updateUser: rec("updateUser", { data: {}, error: errors.updateUser ?? null }),
-      getSession: rec("getSession", { data: { session } }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-    },
+  const api = async (method, path, body) => {
+    calls.push([method, path, body]);
+    const [status, data] = replies[`${method} ${path}`] ?? [200, { user: null }];
+    return { status, data };
   };
+  api.calls = calls;
+  return api;
 }
+const USER = { username: "rahaf", email: "s@example.com", currency: "ILS" };
 
 // ---------- validation ----------
 test("username rules", () => {
@@ -45,78 +41,76 @@ test("email and password rules", () => {
   assert.notEqual(checkPasswordsMatch("abcdefgh", "abcdefgX"), "");
 });
 
-test("auth errors become Hebrew messages that don't reveal whether an account exists", () => {
-  const wrong = friendlyAuthError({ code: "invalid_credentials", message: "Invalid login credentials" });
-  assert.equal(wrong, "האימייל או הסיסמה לא נכונים.");
-  assert.match(friendlyAuthError({ status: 429, message: "too many" }), /יותר מדי/);
-  assert.match(friendlyAuthError({ message: "Database error saving new user" }), /שם המשתמש/);
-  assert.equal(friendlyAuthError(null), "");
-  assert.equal(friendlyAuthError({ message: "something unexpected" }), "משהו לא הסתדר. נסו שוב.");
+test("server error codes become Hebrew messages", () => {
+  assert.equal(friendlyAuthError("invalid_credentials"), "האימייל או הסיסמה לא נכונים.");
+  assert.match(friendlyAuthError("username_taken"), /תפוס/);
+  assert.match(friendlyAuthError("too_many_attempts"), /יותר מדי/);
+  for (const unknown of ["something_new", undefined, "toString"]) assert.equal(friendlyAuthError(unknown), "משהו לא הסתדר. נסו שוב.");
+});
+
+// ---------- talking to the server ----------
+test("requests are JSON, stay on this site, and never put data in the address", async () => {
+  let seen;
+  const api = createApi(async (url, options) => { seen = { url, options }; return Response.json({ ok: true }); }, "https://site.test/api/");
+  assert.deepEqual(await api("POST", "login", { email: "s@example.com" }), { status: 200, data: { ok: true } });
+  assert.equal(seen.url, "https://site.test/api/login");
+  assert.equal(seen.options.credentials, "same-origin");
+  assert.equal(seen.options.headers["Content-Type"], "application/json");
+  assert.equal(seen.options.body, '{"email":"s@example.com"}');
+});
+
+test("no internet gives a friendly message instead of a crash", async () => {
+  const api = createApi(async () => { throw new TypeError("Failed to fetch"); }, "https://site.test/api/");
+  const r = await createAuth(api).signIn({ email: "s@example.com", password: "x" });
+  assert.match(r.message, /אין חיבור/);
+});
+
+test("a site without a server (GitHub Pages) stays in guest mode", async () => {
+  const page404 = async () => new Response("<html>Not found</html>", { status: 404, headers: { "Content-Type": "text/html" } });
+  assert.equal(await getAuth(createApi(page404, "https://site.test/api/")), null);
+});
+
+test("a server problem is reported, not treated as guest mode", async () => {
+  const down = fakeApi({ "GET me": [503, { error: "unavailable" }] });
+  await assert.rejects(getAuth(down), /לא זמין/);
+  await assert.rejects(getStore(createAuth(down)), /לא זמין/);
 });
 
 // ---------- auth flow ----------
-test("Supabase is not configured in the repo, so the app stays in guest mode", () => {
-  assert.equal(isConfigured(), false);
+test("sign-up sends trimmed details", async () => {
+  const api = fakeApi({ "POST signup": [201, { user: USER }] });
+  assert.deepEqual(await createAuth(api).signUp({ username: " rahaf ", email: " s@example.com ", password: " goodpass1" }), { ok: true });
+  assert.deepEqual(api.calls, [["POST", "signup", { username: "rahaf", email: "s@example.com", password: " goodpass1" }]]);
 });
 
-test("sign-up sends the username as metadata and returns to the login page", async () => {
-  const c = fakeClient();
-  const r = await createAuth(c).signUp({ username: " rahaf ", email: " s@example.com ", password: "goodpass1" });
-  assert.deepEqual(r, { ok: true, needsEmailConfirmation: true });
-  const [, args] = c.calls[0];
-  assert.equal(args.email, "s@example.com");
-  assert.deepEqual(args.options.data, { username: "rahaf" });
-  assert.match(args.options.emailRedirectTo, /\/frontend\/auth\/login\.html$/);
-});
-
-test("sign-up with bad input never reaches Supabase", async () => {
-  const c = fakeClient();
-  const r = await createAuth(c).signUp({ username: "ab", email: "s@example.com", password: "goodpass1" });
-  assert.equal(r.ok, false);
-  assert.equal(c.calls.length, 0);
+test("sign-up with bad input never reaches the server", async () => {
+  const api = fakeApi();
+  assert.equal((await createAuth(api).signUp({ username: "ab", email: "s@example.com", password: "goodpass1" })).ok, false);
+  assert.equal(api.calls.length, 0);
 });
 
 test("sign-up with a taken username shows a friendly message", async () => {
-  const c = fakeClient({ errors: { signUp: { status: 500, message: "Database error saving new user" } } });
-  const r = await createAuth(c).signUp({ username: "taken", email: "s@example.com", password: "goodpass1" });
+  const api = fakeApi({ "POST signup": [409, { error: "username_taken" }] });
+  const r = await createAuth(api).signUp({ username: "taken", email: "s@example.com", password: "goodpass1" });
   assert.equal(r.ok, false);
   assert.match(r.message, /תפוס/);
 });
 
 test("login: success and wrong password", async () => {
-  assert.deepEqual(await createAuth(fakeClient()).signIn({ email: "s@example.com", password: "x" }), { ok: true });
-  const bad = fakeClient({ errors: { signIn: { code: "invalid_credentials", message: "Invalid login credentials" } } });
-  const r = await createAuth(bad).signIn({ email: "s@example.com", password: "wrong" });
-  assert.equal(r.ok, false);
-  assert.equal(r.message, "האימייל או הסיסמה לא נכונים.");
+  assert.deepEqual(await createAuth(fakeApi()).signIn({ email: "s@example.com", password: "x" }), { ok: true });
+  const bad = fakeApi({ "POST login": [401, { error: "invalid_credentials" }] });
+  assert.deepEqual(await createAuth(bad).signIn({ email: "s@example.com", password: "wrong" }),
+    { ok: false, message: "האימייל או הסיסמה לא נכונים." });
 });
 
-test("password reset reports success even when Supabase errors (no account enumeration)", async () => {
-  const c = fakeClient({ errors: { reset: { status: 400, message: "User not found" } } });
-  const r = await createAuth(c).requestPasswordReset("nobody@example.com");
-  assert.deepEqual(r, { ok: true });
-  assert.match(c.calls[0][2].redirectTo, /\/frontend\/auth\/reset-password\.html$/);
-});
-
-test("password reset: rate limit is shown, new password is checked", async () => {
-  const limited = fakeClient({ errors: { reset: { status: 429, message: "rate limit" } } });
-  assert.equal((await createAuth(limited).requestPasswordReset("s@example.com")).ok, false);
-  const c = fakeClient();
-  assert.equal((await createAuth(c).updatePassword("short")).ok, false);
-  assert.deepEqual(await createAuth(c).updatePassword("newpass99"), { ok: true });
-  assert.deepEqual(c.calls[0], ["updateUser", { password: "newpass99" }]);
-});
-
-test("logout and the current user", async () => {
-  const c = fakeClient({ session: { user: { id: "u1", email: "s@example.com" } } });
-  const a = createAuth(c);
-  assert.equal((await a.getUser()).id, "u1");
+test("current user, logout and deleting the account", async () => {
+  const api = fakeApi({ "GET me": [200, { user: USER }] });
+  const a = createAuth(api);
+  assert.deepEqual(await a.getUser(), USER);
   assert.deepEqual(await a.signOut(), { ok: true });
-  assert.equal(await createAuth(fakeClient()).getUser(), null);
-});
-
-test("auth pages live next to each other in frontend/auth/", () => {
-  assert.match(authPageUrl("login.html"), /\/frontend\/auth\/login\.html$/);
+  assert.equal((await a.deleteAccount("")).ok, false);
+  assert.deepEqual(await a.deleteAccount("goodpass1"), { ok: true });
+  assert.deepEqual(api.calls.slice(1), [["POST", "logout", undefined], ["DELETE", "me", { password: "goodpass1" }]]);
 });
 
 // ---------- storage ----------
@@ -155,42 +149,43 @@ test("broken guest data in the browser doesn't crash the app", async () => {
   assert.equal(await createGuestStore(st).getIncome(), 0);
 });
 
-function fakeDb() {
-  const calls = [];
-  const chain = (table) => {
-    const q = { table, ops: [] };
-    calls.push(q);
-    const has = (op) => q.ops.some((o) => o[0] === op);
-    // Every query method records itself and returns the same object; awaiting it gives a result.
-    const api = new Proxy({}, {
-      get: (_, op) => op === "then"
-        ? (resolve) => resolve({ data: has("single") ? { id: "e1" } : has("maybeSingle") ? null : [], error: null })
-        : (...args) => { q.ops.push([op, ...args]); return api; },
-    });
-    return api;
-  };
-  return { calls, from: chain };
-}
-
-test("account mode writes to the user's tables and never sends a user_id (the database sets it, RLS checks it)", async () => {
-  const db = fakeDb();
-  const s = createAccountStore(db);
+test("account mode uses the server, checks money first, and never sends a user id", async () => {
+  const food = { name: "אוכל", amount: 80000, kind: "essential" };
+  const api = fakeApi({
+    "GET income": [200, { income: 430000 }],
+    "GET expenses": [200, { expenses: [{ id: "e1", ...food }] }],
+    "POST expenses": [201, { expense: { id: "e1", ...food } }],
+    "GET goal": [200, { goal: null }],
+  });
+  const s = createAccountStore(api);
   assert.equal(s.mode, "account");
   await s.setIncome(430000);
-  const e = await s.addExpense({ name: "אוכל", amount: 80000, kind: "essential" });
-  assert.equal(e.id, "e1");
-  await s.setGoal({ name: "מחשב", target: 600000, deadline: "2027-06-20" });
-  const written = db.calls.flatMap((q) => q.ops.filter((o) => o[0] === "upsert" || o[0] === "insert").map((o) => o[1]));
-  assert.equal(written.length, 3);
-  for (const row of written) assert.ok(!("user_id" in row), "no user_id sent from the browser");
-  assert.deepEqual(db.calls.map((q) => q.table), ["budgets", "expenses", "goals"]);
+  assert.equal(await s.getIncome(), 430000);
+  assert.equal((await s.addExpense({ ...food, user_id: "someone-else" })).id, "e1");
+  assert.equal((await s.listExpenses()).length, 1);
+  await s.setGoal({ name: "מחשב", target: 600000, deadline: "2027-06-20", user_id: "someone-else" });
+  assert.equal(await s.getGoal(), null);
+  await s.removeExpense("e1");
+  assert.deepEqual(api.calls.at(-1).slice(0, 2), ["DELETE", "expenses/e1"]);
+  for (const [, , body] of api.calls) assert.ok(!body || !("user_id" in body), "no user id sent from the browser");
+  const before = api.calls.length;
   await assert.rejects(s.setIncome(1.5), RangeError);
+  assert.equal(api.calls.length, before);
+});
+
+test("an expired session is reported when saving", async () => {
+  const s = createAccountStore(fakeApi({ "PUT income": [401, { error: "login_required" }] }));
+  await assert.rejects(s.setIncome(100), /להתחבר מחדש/);
+});
+
+test("guest and account stores have the same methods", () => {
+  const guestOnly = ["exportAll", "clear"];
+  assert.deepEqual(Object.keys(createAccountStore(fakeApi())), Object.keys(createGuestStore(memoryStorage())).filter((k) => !guestOnly.includes(k)));
 });
 
 test("getStore: guest when not logged in, account when logged in", async () => {
   globalThis.localStorage = memoryStorage();
   assert.equal((await getStore(null)).mode, "guest");
-  assert.equal((await getStore(createAuth(fakeClient()))).mode, "guest");
-  const loggedIn = createAuth(fakeClient({ session: { user: { id: "u1" } } }));
-  assert.equal((await getStore(loggedIn)).mode, "account");
+  assert.equal((await getStore(createAuth(fakeApi()))).mode, "guest");
+  assert.equal((await getStore(createAuth(fakeApi({ "GET me": [200, { user: USER }] })))).mode, "account");
 });

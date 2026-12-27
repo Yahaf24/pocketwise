@@ -90,7 +90,7 @@ The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amoun
 - **In-app setting "אנימציות חגיגה"** (default on): the user can turn the moving effects off even when the operating system's reduce-motion is not on. Stored in LocalStorage (`pocketwise.celebrations` = "off", the same key as the money rain setting from PR #11, so there is one switch for all effects). When off, the result is the same as reduced motion: the message and a steady green light, no lights, fireworks, confetti, emoji or money rain. All effects check `celebrationMotionAllowed()` in `frontend/js/motion-settings.js`.
 - Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/js/motion-settings.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
 
-## D12 — User accounts with Supabase (Built 20 Dec 2026 on `feature/supabase-auth`, Dania and Nahla to confirm)
+## D12 — User accounts with Supabase (Replaced by D13 on 27 Dec 2026)
 Optional accounts so a user's data is kept across browsers and devices. Chosen by Rahaf: **Supabase Auth + Supabase Postgres**, called straight from the browser, so the site can stay on GitHub Pages with no Flask server to host. This replaces the Flask + PostgreSQL idea in `docs/V2-ACCOUNTS.md`.
 - **Sign-up:** username, email, password (8–72 characters). Username 3–30 letters (Hebrew or English), digits, `.`, `-`, `_`; unique, case-insensitive. **Login:** email + password. **Logout**, **password reset** by email link, and **persistent sessions** (supabase-js keeps the session in this browser and refreshes it).
 - **Passwords** are handled only by Supabase Auth (stored hashed by Supabase). PocketWise code never stores or logs them.
@@ -101,8 +101,17 @@ Optional accounts so a user's data is kept across browsers and devices. Chosen b
 - **Guest mode stays:** without an account (or while Supabase isn't configured) data is saved in this browser only (`pocketwise.guest.v1`). Copying guest data into a new account is not built yet; it must ask the user first (rule 4).
 - Only the public anon key may be in `frontend/js/supabase-config.js`. The service_role key never goes in the frontend or in git.
 
+## D13 — User accounts with our own Flask server and Neon (Built 27 Dec 2026 on `feature/neon-server`, Dania and Nahla to confirm)
+Chosen by Rahaf after finding Nahla's Neon project: one database for the team, reached only through our own server. Replaces D12. Details and next steps: `NEON-SERVER-PLAN.md`.
+- **Sign-up:** username, email, password, with the same rules as D12. **Login:** email + password. The session lasts 30 days in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; the database keeps only its hash. **Logout** ends it on the server. **Delete account** asks for the password and removes all the user's data.
+- **Passwords** are stored only as scrypt hashes. 5 wrong logins for the same email and network within 15 minutes block further tries until the time passes.
+- **Own data only:** the server takes the user from the session and limits every query to that user (tested with two users).
+- **Not available yet:** password reset and email confirmation, because both need an email service. So sign-up has to say when an email is already taken.
+- **Guest mode stays.** A site without the server, such as GitHub Pages, works as guest-only.
+- **Nahla's tables** in the Neon `dev` branch are not used or changed: they have no username or essential/flexible kind, allow several goals, and include features outside V1.
+
 ## Open
 - D9 needs team confirmation.
 - D11 needs team confirmation.
-- D12 is built; Dania and Nahla still need to confirm it. Not built yet: copying guest data into a new account, deleting an account from the app, a privacy note (needs real contact details from the team).
+- D13 is built and tested locally; Dania and Nahla still need to confirm it. Not done yet: connecting to Neon, going online, password reset, copying guest data into a new account, a privacy note (needs real contact details from the team).
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).

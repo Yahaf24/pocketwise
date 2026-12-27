@@ -8,9 +8,16 @@ PocketWise answers three questions: How much do I have each month? Can I reach m
 ```bash
 git clone https://github.com/Yahaf24/pocketwise.git
 cd pocketwise
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python -m pytest -q
 ```
+
+To open the site with accounts on your own computer (it uses a small local database, nothing online):
+```bash
+cd backend
+python -m app
+```
+Then open http://localhost:8000.
 
 ## Branches
 - `main` — stable; tests always pass. Only merged into from `dev`.
@@ -34,7 +41,9 @@ Mac/Linux: if `python` isn't found, change it to `python3` in `.claude/settings.
 
 ## What exists
 - `backend/pocketwise_engine/` — calculation engine (balance, months, feasibility, alternatives A/B/C, validation, rejections, contributions). Tested.
+- `backend/app/` — accounts server (Flask + Postgres): sign-up, login, saved income, expenses and goal. Tested locally, not online yet.
+- `frontend/auth/` — Hebrew account pages. Without the server the site works in guest mode.
 - `docs/DECISIONS.md` — calculation rules; items marked *Proposed* need team confirmation.
 - `design/stitch-review.md` — review of the first 4 Stitch screens.
 
-Not built yet: frontend, Flask API, LocalStorage, AI explanations.
+Not built yet: budget screens, password reset, AI explanations.
