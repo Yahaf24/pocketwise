@@ -189,3 +189,21 @@ test("getStore: guest when not logged in, account when logged in", async () => {
   assert.equal((await getStore(createAuth(fakeApi()))).mode, "guest");
   assert.equal((await getStore(createAuth(fakeApi({ "GET me": [200, { user: USER }] })))).mode, "account");
 });
+
+test("an expense can be edited, as a guest and in an account", async () => {
+  const data = new Map();
+  const guest = createGuestStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) });
+  const rent = await guest.addExpense({ name: "Rent", amount: 220000, kind: "essential" });
+  const coffee = await guest.addExpense({ name: "Coffee", amount: 5000, kind: "flexible" });
+  await guest.updateExpense(rent.id, { name: "New rent", amount: 230000, kind: "essential" });
+  assert.deepEqual(await guest.listExpenses(), [{ id: rent.id, name: "New rent", amount: 230000, kind: "essential" }, coffee]);
+  await assert.rejects(guest.updateExpense(rent.id, { name: "Rent", amount: 1.5, kind: "essential" }), RangeError);
+  await assert.rejects(guest.updateExpense("missing", { name: "Rent", amount: 1, kind: "essential" }));
+
+  const calls = [];
+  const account = createAccountStore(async (...call) => { calls.push(call); return { status: 200, data: { expense: {} } }; });
+  await account.updateExpense("e1", { name: " Tea ", amount: 700, kind: "flexible" });
+  assert.deepEqual(calls, [["PUT", "expenses/e1", { name: "Tea", amount: 700, kind: "flexible" }]]);
+  const gone = createAccountStore(async () => ({ status: 404, data: { error: "not_found" } }));
+  await assert.rejects(gone.updateExpense("e1", { name: "Tea", amount: 700, kind: "flexible" }), /ההוצאה כבר לא קיימת/);
+});

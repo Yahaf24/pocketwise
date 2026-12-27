@@ -113,5 +113,5 @@ Chosen by Rahaf after finding Nahla's Neon project: one database for the team, r
 ## Open
 - D9 needs team confirmation.
 - D11 needs team confirmation.
-- D13 is built and tested locally; Dania and Nahla still need to confirm it. The tables exist in Neon `main` since 27 Dec 2026. Not done yet: connecting the server to Neon, going online, password reset, copying guest data into a new account, a privacy note (needs real contact details from the team).
+- D13 is built and tested locally; Dania and Nahla still need to confirm it. The tables exist in Neon `main` since 27 Dec 2026. Since 27 Dec 2026 the server is online on Railway and connected to Neon. Not done yet: password reset, copying guest data into a new account, a privacy note (needs real contact details from the team).
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).

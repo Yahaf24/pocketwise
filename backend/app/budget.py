@@ -26,6 +26,13 @@ def _name(body: dict) -> str:
     return name
 
 
+def _expense(body: dict) -> tuple[str, int, str]:
+    name, amount, kind = _name(body), _agorot(body, "amount"), body.get("kind")
+    if kind not in KINDS:
+        raise ValidationError("kind", "essential or flexible")
+    return name, amount, kind
+
+
 @bp.get("/income")
 def get_income():
     with connect() as conn:
@@ -57,14 +64,22 @@ def list_expenses():
 def add_expense():
     with connect() as conn:
         user = require_user(conn)
-        body = json_body()
-        name, amount, kind = _name(body), _agorot(body, "amount"), body.get("kind")
-        if kind not in KINDS:
-            raise ValidationError("kind", "essential or flexible")
         row = conn.execute("insert into expenses (user_id, name, amount_agorot, kind) values (%s, %s, %s, %s)"
                            " returning id, name, amount_agorot as amount, kind",
-                           (user["id"], name, amount, kind)).fetchone()
+                           (user["id"], *_expense(json_body()))).fetchone()
     return jsonify(expense=row), 201
+
+
+@bp.put("/expenses/<uuid:expense_id>")
+def update_expense(expense_id: UUID):
+    with connect() as conn:
+        user = require_user(conn)
+        row = conn.execute("update expenses set name = %s, amount_agorot = %s, kind = %s where id = %s and user_id = %s"
+                           " returning id, name, amount_agorot as amount, kind",
+                           (*_expense(json_body()), expense_id, user["id"])).fetchone()
+    if not row:
+        raise ApiError(404, "not_found")
+    return jsonify(expense=row)
 
 
 @bp.delete("/expenses/<uuid:expense_id>")
