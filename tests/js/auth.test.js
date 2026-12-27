@@ -228,8 +228,36 @@ test("a guest budget is copied to the account without ids, and stays in the brow
   const api = fakeApi({ "POST import": [201, { ok: true }] });
   await createAccountStore(api).importBudget(await guest.exportAll());
   assert.deepEqual(api.calls, [["POST", "import", { income: 0, expenses: [{ name: "Rent", amount: 220000, kind: "essential" }],
-    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" } }]]);
+    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" }, contributions: [] }]]);
   assert.equal(hasBudget(await guest.exportAll()), true);
   const full = createAccountStore(fakeApi({ "POST import": [409, { error: "account_not_empty" }] }));
   await assert.rejects(full.importBudget(await guest.exportAll()), /כבר יש נתונים/);
+});
+
+test("savings are kept for guests and in accounts", async () => {
+  const saving = { id: "11111111-1111-4111-8111-111111111111", amount: 20050, date: "2026-12-27" };
+  const st = memoryStorage();
+  // saved by an older version of the app, before savings existed
+  st.setItem("pocketwise.guest.v1", JSON.stringify({ version: 1, income: 5, expenses: [], goal: null }));
+  const guest = createGuestStore(st);
+  assert.deepEqual(await guest.listContributions(), []);
+  await assert.rejects(guest.addContribution(saving), /יעד/);
+  await guest.setGoal({ name: "Laptop", target: 600000, deadline: "2027-06-20" });
+  await guest.addContribution(saving);
+  await guest.addContribution(saving); // double click
+  assert.deepEqual(await guest.listContributions(), [saving]);
+  await assert.rejects(guest.addContribution({ ...saving, id: "x", amount: 0 }), RangeError);
+  await assert.rejects(guest.addContribution({ ...saving, id: "x", date: "soon" }), RangeError);
+
+  const api = fakeApi({ "POST contributions": [201, { contribution: saving }], "GET contributions": [200, { contributions: [saving] }], "POST import": [201, { ok: true }] });
+  const account = createAccountStore(api);
+  await account.addContribution({ ...saving, user_id: "someone" });
+  assert.deepEqual(await account.listContributions(), [saving]);
+  await account.removeContribution(saving.id);
+  await account.importBudget(await guest.exportAll());
+  assert.deepEqual(api.calls[0], ["POST", "contributions", saving]);
+  assert.deepEqual(api.calls[2].slice(0, 2), ["DELETE", `contributions/${saving.id}`]);
+  assert.deepEqual(api.calls[3][2].contributions, [saving]);
+  await guest.removeContribution(saving.id);
+  assert.deepEqual(await guest.listContributions(), []);
 });

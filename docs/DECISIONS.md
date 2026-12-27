@@ -50,14 +50,15 @@ Shown only when status is Not Feasible. Order and letters match the spec and tes
 - **C — Adjust flexible expenses.** Needed reduction = R − B (the monthly shortfall). Available only if total flexible expenses ≥ that amount; the user chooses which flexible categories to reduce. Essential expenses are never part of this alternative. Example: needs **₪200/month** out of ₪350 flexible.
 - If none is available (e.g. B ≤ 0 and not enough flexible spending), the app shows a clear, nonjudgmental summary of the gap instead of suggestions.
 
-## D5 — Rejected suggestions (Proposed)
+## D5 — Rejected suggestions (Agreed 27 Dec 2026)
 A rejection is stored with an **assumptions fingerprint** (hash of income, expenses with classifications, target, saved amount, deadline). The suggestion is hidden while the fingerprint is unchanged, and shown again when it changes or when the user presses "Compare Again".
 
-## D6 — Reassessment (Proposed)
+## D6 — Reassessment (Agreed 27 Dec 2026)
 When inputs change, the assessment is recalculated. A confirmed plan is **never** replaced automatically; the app only flags "your plan needs review" if the plan no longer fits.
 
-## D7 — Contributions (Proposed)
+## D7 — Contributions (Agreed 27 Dec 2026)
 Each contribution has a unique ID generated when the form opens. Adding the same ID twice is a no-op (duplicate-click protection, T09). Contributions increase S, so G and R decrease.
+Built 27 Dec 2026 for guests and accounts: each one has an amount above 0 and a date up to today, needs a goal, and can be removed after a confirmation. They stay when the goal is edited (one goal, rule 6). The goal form edits only the starting amount.
 
 ## D8 — Where calculations run (Decided 22 Nov 2026)
 Calculations run **in the browser**, in a small JS module that mirrors the Python engine. The Python engine stays the reference implementation; both are checked against `tests/vectors.json`, so they can't drift apart. Built 27 Dec 2026 as `frontend/js/engine.js`; the tests also compare both engines on 3,000 random budgets. The app works without Flask (T12); Flask is needed only for optional AI explanations.

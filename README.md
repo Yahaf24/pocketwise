@@ -47,4 +47,4 @@ Mac/Linux: if `python` isn't found, change it to `python3` in `.claude/settings.
 - `docs/DECISIONS.md` — calculation rules; items marked *Proposed* need team confirmation.
 - `design/stitch-review.md` — review of the first 4 Stitch screens.
 
-Not built yet: contributions history, password reset, AI explanations.
+Not built yet: choosing and rejecting plans, password reset, AI explanations.

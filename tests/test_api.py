@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAHAF = {"username": "rahaf_test", "email": "rahaf@example.com", "password": "correct-horse"}
 DANIA = {"username": "דניה", "email": "dania@example.com", "password": "battery-staple"}
 RENT = {"name": "שכר דירה", "amount": 220000, "kind": "essential"}
+SAVING = {"id": "11111111-1111-4111-8111-111111111111", "amount": 20050, "date": "2026-12-27"}
 GOAL = {"name": "מחשב", "target": 600000, "initialSaved": 5000, "deadline": "2027-06-20"}
 
 
@@ -29,7 +30,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -260,7 +261,8 @@ def test_users_only_reach_their_own_data(rahaf, new_browser, sql):
     ("GET", "income"), ("PUT", "income"), ("GET", "expenses"), ("POST", "expenses"),
     ("DELETE", "expenses/00000000-0000-0000-0000-000000000000"),
     ("PUT", "expenses/00000000-0000-0000-0000-000000000000"), ("GET", "goal"), ("PUT", "goal"),
-    ("POST", "import"),
+    ("POST", "import"), ("GET", "contributions"), ("POST", "contributions"),
+    ("DELETE", "contributions/00000000-0000-0000-0000-000000000000"),
 ])
 def test_guests_get_no_account_data(browser, method, path):
     r = browser.open(f"/api/{path}", method=method, json={})
@@ -272,6 +274,7 @@ def test_delete_account_needs_the_password_and_removes_everything(rahaf, new_bro
     rahaf.put("/api/income", json={"income": 430000})
     rahaf.put("/api/goal", json=GOAL)
     rahaf.post("/api/expenses", json=RENT)
+    assert rahaf.post("/api/contributions", json=SAVING).status_code == 201
     new_browser().post("/api/signup", json=DANIA)
 
     assert rahaf.delete("/api/me", json={"password": "wrong-password"}).json == {"error": "wrong_password"}
@@ -279,7 +282,7 @@ def test_delete_account_needs_the_password_and_removes_everything(rahaf, new_bro
     assert rahaf.delete("/api/me", json={"password": RAHAF["password"]}).status_code == 200
     assert rahaf.get("/api/me").json == {"user": None}
     assert [r[0] for r in sql("select username from users")] == [DANIA["username"]]
-    for table in ("budgets", "expenses", "goals"):
+    for table in ("budgets", "expenses", "goals", "contributions"):
         assert sql(f"select count(*) from {table}").fetchone()[0] == 0
     assert sql("select count(*) from sessions").fetchone()[0] == 1
 
@@ -405,3 +408,68 @@ def test_copying_never_overwrites_an_account_with_data(rahaf, path, body):
 def test_a_bad_budget_copies_nothing_at_all(rahaf, change):
     assert rahaf.post("/api/import", json={**BUDGET, **change}).status_code == 400
     assert saved(rahaf) == {"income": 0, "expenses": [], "goal": None}
+
+
+def test_copying_brings_the_savings_history_too(rahaf):
+    savings = [{**SAVING, "id": f"{i}1111111-1111-4111-8111-111111111111", "amount": 100 + i} for i in range(8, 0, -1)]
+    assert rahaf.post("/api/import", json={**BUDGET, "contributions": savings}).status_code == 201
+    assert rahaf.get("/api/contributions").json == {"contributions": savings}
+
+
+def test_copying_savings_without_a_goal_copies_nothing(rahaf):
+    r = rahaf.post("/api/import", json={**BUDGET, "goal": None, "contributions": [SAVING]})
+    assert r.status_code == 400
+    assert saved(rahaf)["expenses"] == []
+
+
+# ---------- savings (D7) ----------
+def test_savings_are_recorded_and_can_be_removed(rahaf):
+    rahaf.put("/api/goal", json=GOAL)
+    later = {"id": "22222222-2222-4222-8222-222222222222", "amount": 1, "date": "2026-12-28"}
+    assert rahaf.post("/api/contributions", json=later).status_code == 201
+    r = rahaf.post("/api/contributions", json=SAVING)
+    assert (r.status_code, r.json) == (201, {"contribution": SAVING})
+    assert rahaf.get("/api/contributions").json == {"contributions": [SAVING, later]}, "oldest date first"
+    assert rahaf.delete(f"/api/contributions/{later['id']}", json={}).status_code == 200
+    assert rahaf.delete(f"/api/contributions/{later['id']}", json={}).status_code == 404
+    assert rahaf.get("/api/contributions").json == {"contributions": [SAVING]}
+
+
+def test_a_double_click_is_recorded_once(rahaf):
+    rahaf.put("/api/goal", json=GOAL)
+    assert [rahaf.post("/api/contributions", json=SAVING).status_code for _ in range(2)] == [201, 200]
+    assert rahaf.get("/api/contributions").json == {"contributions": [SAVING]}
+
+
+def test_savings_need_a_goal_and_stay_when_it_changes(rahaf):
+    r = rahaf.post("/api/contributions", json=SAVING)
+    assert (r.status_code, r.json) == (409, {"error": "no_goal"})
+    rahaf.put("/api/goal", json=GOAL)
+    rahaf.post("/api/contributions", json=SAVING)
+    rahaf.put("/api/goal", json={**GOAL, "target": 700000})
+    assert rahaf.get("/api/contributions").json == {"contributions": [SAVING]}
+
+
+@pytest.mark.parametrize("change, field", [
+    ({"amount": 0}, "amount"), ({"amount": -5}, "amount"), ({"amount": 1.5}, "amount"), ({"amount": True}, "amount"),
+    ({"amount": 1_000_000_001}, "amount"), ({"date": "27/12/2026"}, "date"), ({"date": None}, "date"),
+    ({"id": "abc"}, "id"), ({"id": None}, "id"), ({"id": 5}, "id"),
+])
+def test_bad_savings_are_refused(rahaf, change, field):
+    rahaf.put("/api/goal", json=GOAL)
+    r = rahaf.post("/api/contributions", json={**SAVING, **change})
+    assert (r.status_code, r.json) == (400, {"error": "invalid_input", "field": field})
+    assert rahaf.get("/api/contributions").json == {"contributions": []}
+
+
+def test_savings_of_other_users_are_out_of_reach(rahaf, new_browser):
+    rahaf.put("/api/goal", json=GOAL)
+    rahaf.post("/api/contributions", json=SAVING)
+    dania = new_browser()
+    dania.post("/api/signup", json=DANIA)
+    dania.put("/api/goal", json=GOAL)
+    assert dania.get("/api/contributions").json == {"contributions": []}
+    assert dania.delete(f"/api/contributions/{SAVING['id']}", json={}).status_code == 404
+    # The same id from another user is a separate saving, and says nothing about the first one.
+    assert dania.post("/api/contributions", json={**SAVING, "amount": 7}).status_code == 201
+    assert rahaf.get("/api/contributions").json == {"contributions": [SAVING]}

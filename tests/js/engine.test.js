@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addMonths, assess, formatMoney, goalLight, parseAmount, planningMonths } from "../../frontend/js/engine.js";
+import { addContribution, addMonths, assess, formatMoney, goalLight, parseAmount, planningMonths, totalContributed } from "../../frontend/js/engine.js";
 
 const VECTORS = JSON.parse(readFileSync(new URL("../vectors.json", import.meta.url), "utf-8"));
 const MONEY = new Set(["balance", "essential", "flexible", "total_expenses", "remaining", "required_monthly",
@@ -49,4 +49,14 @@ test("money display and goal light match the Python rules", () => {
   assert.throws(() => formatMoney(1.5), TypeError);
   assert.equal(goalLight("already_achieved"), "celebrate");
   assert.throws(() => goalLight("other"), RangeError);
+});
+
+test("savings: the same id counts once, amounts must be above zero (D7, T09)", () => {
+  const first = { id: "a", amount: 20000, date: "2026-11-08" };
+  const list = addContribution(addContribution(addContribution([], first), { id: "b", amount: 5050, date: "2026-11-09" }), { ...first });
+  assert.equal(list.length, 2);
+  assert.equal(totalContributed(list), 25050);
+  assert.equal(totalContributed([]), 0);
+  for (const bad of [{ ...first, amount: 0 }, { ...first, amount: 1.5 }, { ...first, amount: "5" }, { ...first, id: "" }])
+    assert.throws(() => addContribution([], bad), RangeError);
 });
