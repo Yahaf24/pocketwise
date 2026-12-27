@@ -25,3 +25,30 @@ jobs:
           node-version: 22
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+
+  # Builds the Dockerfile and starts it the way the host does, with a temporary Postgres.
+  server-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pocketwise .
+      - run: docker run --rm --network host -e DATABASE_URL pocketwise python -m app.migrate
+      - run: docker run -d --name server --network host -e DATABASE_URL -e TRUST_PROXY=1 -e PORT=8080 pocketwise
+      - name: The pages open and an account can be created
+        run: |
+          curl -sSf --retry 10 --retry-delay 1 --retry-connrefused http://localhost:8080/plan.html | grep -q PocketWise
+          curl -sSf -D headers.txt http://localhost:8080/api/signup -H "Origin: http://localhost:8080" \
+            -H "Content-Type: application/json" -d '{"username":"image_check","email":"check@example.com","password":"demo-pass-1"}'
+          grep -i '^set-cookie:.*secure.*httponly\|^set-cookie:.*httponly.*secure' headers.txt | cut -d= -f1
+      - if: failure()
+        run: docker logs server

@@ -28,6 +28,13 @@ class ApiError(Exception):
         self.code = code
 
 
+def _real_address(wsgi_app):
+    def wrapped(environ, start_response):
+        environ["REMOTE_ADDR"] = environ.get("HTTP_X_REAL_IP") or environ.get("REMOTE_ADDR", "")
+        return wsgi_app(environ, start_response)
+    return wrapped
+
+
 def create_app(database_url: str | None = None, cookie_secure: bool = True, trust_proxy: bool | None = None) -> Flask:
     app = Flask(__name__, static_folder=str(FRONTEND), static_url_path="")
     app.config.update(
@@ -35,10 +42,10 @@ def create_app(database_url: str | None = None, cookie_secure: bool = True, trus
         COOKIE_SECURE=cookie_secure,
         MAX_CONTENT_LENGTH=16 * 1024,
     )
-    # Behind the hosting proxy the visitor's address arrives in a header. Trusted only when TRUST_PROXY=1,
-    # because without a proxy anyone could fake it.
+    # Behind Railway's proxy the visitor's address arrives in X-Real-IP, and the site's own address in X-Forwarded-Host.
+    # Trusted only when TRUST_PROXY=1, because without a proxy anyone could fake them.
     if trust_proxy if trust_proxy is not None else os.environ.get("TRUST_PROXY") == "1":
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+        app.wsgi_app = _real_address(ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1))
 
     from . import accounts, budget
     app.register_blueprint(accounts.bp)

@@ -81,6 +81,9 @@ Each step ends with passing tests. Steps 1–5 go into one PR to `dev`.
 4. **Pages:** connect the Hebrew pages; guest mode when there is no server.
 5. **Browser check:** full round on this computer: sign up, reload, log out, log in, guest mode. Then remove Supabase and update CLAUDE.md, `DECISIONS.md` and the README.
 6. **Go live:** run the migration on Neon `main`, give the server its own limited database user, deploy to Railway, test the live address.
+   - **Start settings:** the `Dockerfile`, which Railway detects by itself. GitHub's tests build and start it on every pull request. (`railway.json` is not used: Railway stops reading it on 1 Jan 2027.)
+   - **Variables on Railway:** `DATABASE_URL` (secret) and `TRUST_PROXY=1`. Railway sets `PORT` itself.
+   - **Tables:** created in Neon `main` on 27 Dec 2026 and identical to the tested ones. For later changes run `python -m app.migrate` from `backend/`, not on every start, so the server's own database user can stay limited.
 7. **Later, separate PRs:** email (password reset, confirmation), copying guest data into an account after asking the user, privacy note.
 
 Tests use a real Postgres that runs only on the computer running them (package `pgserver`), here and in GitHub Actions. They can't be pointed at Neon, because they empty the tables.

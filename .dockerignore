@@ -1,0 +1,8 @@
+# Only what the server needs goes online. Never .env, the local database or Claude files.
+*
+!requirements.txt
+!backend
+!frontend
+**/__pycache__
+**/.*
+backend/pocketwise_engine/docs

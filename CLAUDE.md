@@ -35,6 +35,7 @@ frontend/css/goal-light.css  styles for the goal light and the celebration banne
 frontend/js/motion-settings.js  one "celebration animations" on/off for all effects, saved in localStorage
                              (celebrationsEnabled, setCelebrationsEnabled; effects check celebrationMotionAllowed())
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
+Dockerfile                   how the host (Railway) installs and starts the server; built and started by GitHub's tests
 backend/app/                 Flask server: accounts.py (sign-up, login, sessions, delete account), budget.py (income,
                              expenses, goal), migrate.py, __main__.py (run locally); tables in backend/migrations/
 frontend/auth/               account pages: signup, login, forgot-password (not available yet), account (Hebrew RTL)
@@ -81,5 +82,6 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 - Decided 22 Nov 2026: D8 = calculations in the browser (JS mirror), D2 = hide ".00" on whole amounts, D10 = Hebrew RTL UI. D9 still needs team confirmation.
 - 20 Dec 2026: Supabase accounts (D12) built. 27 Dec 2026: replaced by our own Flask server + Neon (D13) on `feature/neon-server`; plan in `docs/NEON-SERVER-PLAN.md`. Tested locally only: not connected to Neon and not online yet. Dania and Nahla still to confirm D13.
 - 27 Dec 2026: JS mirror of the engine and the budget and goal screen built on `feature/budget-screen`, for guests and accounts. Not built yet: rejecting suggestions (D5), a confirmed plan and its review (D6), a contributions list (D7; "already saved" is edited in the goal form).
-- Next: put the spec into `docs/PRD.md`, connect the server to Neon.
+- 27 Dec 2026: tables created in Neon `main`. Railway start settings (`Dockerfile`) on `feature/railway-settings`. The server is not online yet.
+- Next: put the spec into `docs/PRD.md`, deploy to Railway with the Neon address.
 - 5-minute project pitch deck (English, for Ofek): https://claude.ai/artifact/HzYt1GjXKF5KT3Zq4G8JjS

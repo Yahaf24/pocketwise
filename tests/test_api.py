@@ -305,3 +305,15 @@ def test_no_database_password_in_the_project():
                 and f.suffix in {".py", ".js", ".html", ".css", ".md", ".sql", ".json", ".yml", ".toml", ".txt", ".ini"}:
             text = f.read_text(encoding="utf-8", errors="ignore")
             assert not re.search(r"npg_[A-Za-z0-9]{8,}|postgres(ql)?://[^\s\"'`]+:[^\s\"'`]+@[^\s\"'`]+\.neon\.tech", text), f
+
+
+def test_behind_the_host_the_attempt_limit_follows_the_visitors_real_address(db_url, sql):
+    """Railway sends the visitor's address in X-Real-IP. X-Forwarded-For can be made up, so it must not reset the limit."""
+    client = create_app(db_url, trust_proxy=True).test_client()
+
+    def wrong_login(address, i=0):
+        return client.post("/api/login", json={"email": RAHAF["email"], "password": "wrong-password"},
+                           headers={"X-Real-IP": address, "X-Forwarded-For": f"10.0.0.{i}"}).status_code
+
+    assert [wrong_login("203.0.113.5", i) for i in range(6)] == [401] * 5 + [429]
+    assert wrong_login("203.0.113.6") == 401, "another visitor is not blocked"
