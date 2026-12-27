@@ -102,6 +102,19 @@ export async function initAccount(injected) {
     if (!r.ok) return say(r.message, "error");
     location.replace("login.html");
   });
+  const passwordForm = $("password-form");
+  passwordForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const { current, newPassword, newPassword2 } = passwordForm.elements;
+    if (!validate([[current, current.value ? "" : "צריך למלא סיסמה."], [newPassword, checkPassword(newPassword.value)],
+      [newPassword2, checkPasswordsMatch(newPassword.value, newPassword2.value)]])) return;
+    busy(passwordForm, async () => {
+      const r = await auth.changePassword({ password: current.value, newPassword: newPassword.value });
+      if (!r.ok) { current.value = ""; return say(r.message, "error"); }
+      passwordForm.reset();
+      say("הסיסמה עודכנה. מכשירים אחרים התנתקו.");
+    });
+  });
   const form = $("delete-form");
   form.addEventListener("submit", (e) => {
     e.preventDefault();

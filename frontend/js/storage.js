@@ -31,6 +31,9 @@ function checkGoal({ name, target, initialSaved = 0, deadline }) {
   return { name: n, target, initialSaved, deadline };
 }
 
+/** Is anything saved in this budget? */
+export const hasBudget = ({ income, expenses, goal }) => Boolean(income || expenses.length || goal);
+
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage) {
   const empty = () => ({ version: 1, income: 0, expenses: [], goal: null });
@@ -89,6 +92,11 @@ export function createAccountStore(api) {
     async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
     async getGoal() { return (await send("GET", "goal")).goal; },
     async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },
+    /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
+    async importBudget({ income, expenses, goal }) {
+      checkAgorot(income);
+      await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal) });
+    },
   };
 }
 

@@ -107,11 +107,14 @@ Chosen by Rahaf after finding Nahla's Neon project: one database for the team, r
 - **Passwords** are stored only as scrypt hashes. 5 wrong logins for the same email and network within 15 minutes block further tries until the time passes.
 - **Own data only:** the server takes the user from the session and limits every query to that user (tested with two users).
 - **Not available yet:** password reset and email confirmation, because both need an email service. So sign-up has to say when an email is already taken.
+- **Changing the password** asks for the current one (same limit on wrong tries) and logs out every other browser.
+- **Copying guest data:** when an account has no data and this browser holds a guest budget, the app offers to copy it. Nothing is copied without a yes, and an account that already has data is never overwritten. The guest copy stays in the browser until the user removes it in the settings.
+- **Privacy page** (`frontend/privacy.html`): says what is stored and where. Update it whenever the stored data, the hosting or the people with database access change.
 - **Guest mode stays.** A site without the server, such as GitHub Pages, works as guest-only.
 - **Nahla's tables** in the Neon `dev` branch are not used or changed: they have no username or essential/flexible kind, allow several goals, and include features outside V1.
 
 ## Open
 - D9 needs team confirmation.
 - D11 needs team confirmation.
-- D13 is built and tested locally; Dania and Nahla still need to confirm it. The tables exist in Neon `main` since 27 Dec 2026. Since 27 Dec 2026 the server is online on Railway and connected to Neon. Not done yet: password reset, copying guest data into a new account, a privacy note (needs real contact details from the team).
+- D13 is built and tested locally; Dania and Nahla still need to confirm it. The tables exist in Neon `main` since 27 Dec 2026. Since 27 Dec 2026 the server is online on Railway and connected to Neon. Not done yet: password reset. The team should read the privacy page and choose a private contact address; for now it points to the public GitHub issues.
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).

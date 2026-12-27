@@ -260,6 +260,7 @@ def test_users_only_reach_their_own_data(rahaf, new_browser, sql):
     ("GET", "income"), ("PUT", "income"), ("GET", "expenses"), ("POST", "expenses"),
     ("DELETE", "expenses/00000000-0000-0000-0000-000000000000"),
     ("PUT", "expenses/00000000-0000-0000-0000-000000000000"), ("GET", "goal"), ("PUT", "goal"),
+    ("POST", "import"),
 ])
 def test_guests_get_no_account_data(browser, method, path):
     r = browser.open(f"/api/{path}", method=method, json={})
@@ -332,3 +333,75 @@ def test_an_expense_can_be_edited_and_keeps_its_place(rahaf):
     for bad in ({"amount": -1}, {"amount": 1.5}, {"kind": "other"}, {"name": " "}):
         assert rahaf.put(f"/api/expenses/{first['id']}", json={**changed, **bad}).status_code == 400
     assert rahaf.get("/api/expenses").json["expenses"][0] == {"id": first["id"], **changed}
+
+
+# ---------- change password ----------
+NEW_PASSWORD = "another-horse-9"
+
+
+def test_change_password_keeps_this_browser_and_logs_out_the_others(rahaf, new_browser):
+    other, dania = new_browser(), new_browser()
+    login(other, RAHAF)
+    dania.post("/api/signup", json=DANIA)
+    old_token = rahaf.get_cookie("pocketwise_session").value
+    r = rahaf.post("/api/password", json={"password": RAHAF["password"], "newPassword": NEW_PASSWORD})
+    assert (r.status_code, r.json["user"]["username"]) == (200, "rahaf_test")
+    assert rahaf.get("/api/me").json["user"] and rahaf.get_cookie("pocketwise_session").value != old_token
+    assert other.get("/api/me").json == {"user": None}
+    assert dania.get("/api/me").json["user"], "other people stay logged in"
+    assert login(new_browser(), RAHAF).status_code == 401
+    assert login(new_browser(), RAHAF, password=NEW_PASSWORD).status_code == 200
+    assert login(new_browser(), DANIA).status_code == 200
+
+
+def test_change_password_needs_the_current_one_and_limits_guesses(rahaf, new_browser):
+    body = {"password": "wrong-password", "newPassword": NEW_PASSWORD}
+    replies = [rahaf.post("/api/password", json=body) for _ in range(6)]
+    assert [r.status_code for r in replies] == [403] * 5 + [429]
+    assert replies[0].json == {"error": "wrong_password"}
+    assert new_browser().post("/api/password", json=body).status_code == 401
+
+
+@pytest.mark.parametrize("new", ["short12", "x" * 73, None, 12345678])
+def test_change_password_rejects_a_bad_new_password(rahaf, new_browser, new):
+    r = rahaf.post("/api/password", json={"password": RAHAF["password"], "newPassword": new})
+    assert (r.status_code, r.json) == (400, {"error": "invalid_input", "field": "newPassword"})
+    assert login(new_browser(), RAHAF).status_code == 200
+
+
+# ---------- copy a guest budget into an account ----------
+BUDGET = {"income": 430000, "expenses": [{**RENT, "name": f"הוצאה {i}"} for i in range(12)], "goal": GOAL}
+
+
+def saved(client):
+    return {"income": client.get("/api/income").json["income"], "goal": client.get("/api/goal").json["goal"],
+            "expenses": [{k: e[k] for k in RENT} for e in client.get("/api/expenses").json["expenses"]]}
+
+
+def test_a_guest_budget_can_be_copied_into_an_empty_account(rahaf):
+    assert rahaf.post("/api/import", json=BUDGET).status_code == 201
+    assert saved(rahaf) == BUDGET, "same amounts, in the same order"
+
+
+def test_copying_works_without_a_goal(rahaf):
+    budget = {"income": 0, "expenses": [RENT], "goal": None}
+    assert rahaf.post("/api/import", json=budget).status_code == 201
+    assert saved(rahaf) == budget
+
+
+@pytest.mark.parametrize("path, body", [("income", {"income": 1}), ("goal", GOAL), ("expenses", RENT)])
+def test_copying_never_overwrites_an_account_with_data(rahaf, path, body):
+    rahaf.open(f"/api/{path}", method="POST" if path == "expenses" else "PUT", json=body)
+    before = saved(rahaf)
+    r = rahaf.post("/api/import", json=BUDGET)
+    assert (r.status_code, r.json) == (409, {"error": "account_not_empty"})
+    assert saved(rahaf) == before
+
+
+@pytest.mark.parametrize("change", [
+    {"income": 1.5}, {"expenses": [RENT, {**RENT, "amount": -1}]}, {"expenses": "x"}, {"expenses": [5]},
+    {"goal": {**GOAL, "deadline": "soon"}}, {"goal": 5},
+])
+def test_a_bad_budget_copies_nothing_at_all(rahaf, change):
+    assert rahaf.post("/api/import", json={**BUDGET, **change}).status_code == 400
+    assert saved(rahaf) == {"income": 0, "expenses": [], "goal": None}

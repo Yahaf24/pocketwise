@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername, friendlyAuthError } from "../../frontend/js/auth-validation.js";
 import { createApi, createAuth, getAuth } from "../../frontend/js/auth.js";
-import { createAccountStore, createGuestStore, getStore } from "../../frontend/js/storage.js";
+import { createAccountStore, createGuestStore, getStore, hasBudget } from "../../frontend/js/storage.js";
 
 // ---------- fake server ----------
 /** api(method, path, body) that records calls and answers from `replies`, e.g. { "POST login": [401, {...}] }. */
@@ -179,8 +179,9 @@ test("an expired session is reported when saving", async () => {
 });
 
 test("guest and account stores have the same methods", () => {
-  const guestOnly = ["exportAll", "clear"];
-  assert.deepEqual(Object.keys(createAccountStore(fakeApi())), Object.keys(createGuestStore(memoryStorage())).filter((k) => !guestOnly.includes(k)));
+  const guestOnly = ["exportAll", "clear"], accountOnly = ["importBudget"];
+  assert.deepEqual(Object.keys(createAccountStore(fakeApi())).filter((k) => !accountOnly.includes(k)),
+    Object.keys(createGuestStore(memoryStorage())).filter((k) => !guestOnly.includes(k)));
 });
 
 test("getStore: guest when not logged in, account when logged in", async () => {
@@ -206,4 +207,29 @@ test("an expense can be edited, as a guest and in an account", async () => {
   assert.deepEqual(calls, [["PUT", "expenses/e1", { name: "Tea", amount: 700, kind: "flexible" }]]);
   const gone = createAccountStore(async () => ({ status: 404, data: { error: "not_found" } }));
   await assert.rejects(gone.updateExpense("e1", { name: "Tea", amount: 700, kind: "flexible" }), /ההוצאה כבר לא קיימת/);
+});
+
+test("changing the password checks the new one first", async () => {
+  const api = fakeApi({ "POST password": [200, { user: USER }] });
+  const auth = createAuth(api);
+  assert.equal((await auth.changePassword({ password: "", newPassword: "goodpass2" })).ok, false);
+  assert.equal((await auth.changePassword({ password: "goodpass1", newPassword: "short" })).ok, false);
+  assert.equal(api.calls.length, 0);
+  assert.deepEqual(await auth.changePassword({ password: "goodpass1", newPassword: "goodpass2" }), { ok: true });
+  assert.deepEqual(api.calls, [["POST", "password", { password: "goodpass1", newPassword: "goodpass2" }]]);
+});
+
+test("a guest budget is copied to the account without ids, and stays in the browser", async () => {
+  const guest = createGuestStore(memoryStorage());
+  assert.equal(hasBudget(await guest.exportAll()), false);
+  await guest.addExpense({ name: "Rent", amount: 220000, kind: "essential" });
+  assert.equal(hasBudget(await guest.exportAll()), true);
+  await guest.setGoal({ name: "Laptop", target: 600000, deadline: "2027-06-20" });
+  const api = fakeApi({ "POST import": [201, { ok: true }] });
+  await createAccountStore(api).importBudget(await guest.exportAll());
+  assert.deepEqual(api.calls, [["POST", "import", { income: 0, expenses: [{ name: "Rent", amount: 220000, kind: "essential" }],
+    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" } }]]);
+  assert.equal(hasBudget(await guest.exportAll()), true);
+  const full = createAccountStore(fakeApi({ "POST import": [409, { error: "account_not_empty" }] }));
+  await assert.rejects(full.importBudget(await guest.exportAll()), /כבר יש נתונים/);
 });

@@ -40,7 +40,7 @@ def create_app(database_url: str | None = None, cookie_secure: bool = True, trus
     app.config.update(
         DATABASE_URL=database_url or os.environ["DATABASE_URL"],
         COOKIE_SECURE=cookie_secure,
-        MAX_CONTENT_LENGTH=16 * 1024,
+        MAX_CONTENT_LENGTH=64 * 1024,  # room for copying a whole guest budget at once
     )
     # Behind Railway's proxy the visitor's address arrives in X-Real-IP, and the site's own address in X-Forwarded-Host.
     # Trusted only when TRUST_PROXY=1, because without a proxy anyone could fake them.
