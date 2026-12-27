@@ -1,0 +1,19 @@
+{
+  "name": "pocket-wise-backend",
+  "version": "0.1.0",
+  "private": true,
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "db:schema": "node scripts/migrate.js",
+    "test": "node --test test/unit.test.js test/alerts.test.js test/challenges.test.js",
+    "test:e2e": "node --test test/e2e.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.12.0"
+  }
+}
