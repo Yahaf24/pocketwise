@@ -4,6 +4,7 @@
 import { t } from "./i18n.js";
 import { getAuth } from "./auth.js";
 import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername } from "./auth-validation.js";
+import { turnOff } from "./reminders.js";
 import { getStore } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -99,6 +100,7 @@ export async function initAccount(injected) {
   $("email").textContent = user.email;
   $("member").hidden = false;
   $("logout").addEventListener("click", async () => {
+    await turnOff().catch(() => {}); // the next person on this device shouldn't get these reminders
     const r = await auth.signOut();
     if (!r.ok) return say(r.message, "error");
     location.replace("login.html");

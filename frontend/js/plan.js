@@ -8,6 +8,7 @@ import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fing
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { renderGoalLight } from "./goal-light.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
+import { daysSinceLastVisit, nudges, setUpReminderSettings } from "./reminders.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +21,7 @@ let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
 let compareAgain = false; // the user asked to see rejected suggestions again (D5)
 let guestData; // what is saved in this browser without an account
+let daysAway = 0; // days since the last visit in this browser, for the welcome back card
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
 let editing = null; // the expense open in the window, or null when adding a new one
 let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], fingerprint: "" };
@@ -148,6 +150,7 @@ function render() {
   $("home-add-saving").hidden = $("savings").hidden = !goal;
   $("home-goal-link").textContent = goal ? t("ליעד שלי") : t("הגדרת יעד");
   if (!goal) {
+    renderNudges();
     $("answer").replaceChildren(el("p", "muted", t("אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן.")));
     $("home-goal").replaceChildren(el("p", "muted", t("על מה הייתם רוצים לחסוך? נבדוק יחד אם אפשר להגיע לזה בזמן.")));
     $("alternatives").hidden = $("my-plan").hidden = true;
@@ -158,6 +161,7 @@ function render() {
   const review = Boolean(plan) && planNeedsReview(plan, a, current, today());
   // A plan on schedule is what counts, even when a new assessment from today would ask for more (D6).
   const onPlan = Boolean(plan) && !review && a.status !== ALREADY_ACHIEVED;
+  renderNudges(goal, goalNow(goal, state.contributions).saved);
   const light = onPlan ? goalLight(FEASIBLE) : goalLight(a.status);
   renderGoalLight($("goal-light"), light);
   renderGoalLight($("home-light"), light, { previousLight: light }); // the same light, without celebrating twice
@@ -373,6 +377,12 @@ function confirmChange(title, yes, question) {
   return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true }));
 }
 
+/** Kind words on the home screen: after a break, and about the way already made to the goal. */
+function renderNudges(goal, saved) {
+  $("nudges").replaceChildren(...nudges({ daysAway, goalName: goal?.name, saved, target: goal?.target })
+    .map((n) => el("section", `nudge ${n.kind}`, el("h2", "", n.title), el("p", "", n.text))));
+}
+
 // ---------- forms ----------
 /** Agorot as the user would type it: 120050 -> "1200.50". */
 const typed = (agorot) => formatMoney(agorot).replace(/[₪,]/g, "");
@@ -515,7 +525,9 @@ export async function initPlan() {
     const user = auth ? await auth.getUser() : null;
     store = await getStore(auth);
     setUpSettings(user);
+    daysAway = daysSinceLastVisit();
     await load();
+    setUpReminderSettings(user, say).catch(() => {}); // the app works without reminders
   } catch (e) {
     say(e.message, "error"); // never fall back to guest data when an account can't be reached
     return;

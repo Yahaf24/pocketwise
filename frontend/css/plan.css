@@ -39,7 +39,7 @@ button .icon { width: 20px; height: 20px; vertical-align: -5px; margin-inline-en
 .split span { display: block; }
 .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px; }
 .legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; background: var(--dot); }
-.essential { --dot: #B9B4F5; } .flexible { --dot: var(--amber); } .free { --dot: #FFFFFF; }
+.essential { --dot: var(--mint); } .flexible { --dot: var(--amber); } .free { --dot: #FFFFFF; }
 .split span { background: var(--dot); }
 
 /* Expenses */
@@ -64,12 +64,18 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; }
 dt { color: var(--muted); }
 dd { margin: 0; font-weight: 700; }
-.progress { height: 14px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
-.progress span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.progress { height: 14px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--mint); border-radius: 999px; }
 .alternative h3 { margin: 0; font-size: 17px; }
 .alternative button { align-self: flex-start; }
 
 dialog { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink);
          width: min(440px, calc(100vw - 32px)); padding: 24px; }
-dialog::backdrop { background: rgb(18 18 43 / .6); }
+dialog::backdrop { background: rgb(12 32 27 / .6); }
 dialog > p { margin: 12px 0; }
+
+/* Gentle reminders on the home screen (js/reminders.js). */
+.nudge { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px;
+         display: flex; flex-direction: column; gap: 4px; }
+.nudge h2 { font-size: 16px; }
+.nudge.achievement { border-color: var(--amber); }
