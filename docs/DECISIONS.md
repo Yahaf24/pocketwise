@@ -45,7 +45,7 @@ Checked in this order:
 ## D4 — Alternatives (Proposed)
 Shown only when status is Not Feasible. Order and letters match the spec and tests.
 
-- **A — Extend deadline.** Shortest whole-month plan: M′ = ⌈G / B⌉, new deadline = today + M′ months. Example: ₪6,000 at ₪800/month → 7.5 → **8 months, ₪750/month, ₪50 left**. Not available if B ≤ 0.
+- **A — Extend deadline.** Shortest whole-month plan: M′ = ⌈G / B⌉, new deadline = today + M′ months. Example: ₪6,000 at ₪800/month → 7.5 → **8 months, ₪750/month, ₪50 left**. Not available if B ≤ 0, or if the new date would be after the year 9999.
 - **B — Adjust goal amount.** Largest target reachable by the current deadline: T′ = S + B × M. Example: 0 + 800 × 6 = **₪4,800**. Not available if B ≤ 0.
 - **C — Adjust flexible expenses.** Needed reduction = R − B (the monthly shortfall). Available only if total flexible expenses ≥ that amount; the user chooses which flexible categories to reduce. Essential expenses are never part of this alternative. Example: needs **₪200/month** out of ₪350 flexible.
 - If none is available (e.g. B ≤ 0 and not enough flexible spending), the app shows a clear, nonjudgmental summary of the gap instead of suggestions.
@@ -60,7 +60,7 @@ When inputs change, the assessment is recalculated. A confirmed plan is **never*
 Each contribution has a unique ID generated when the form opens. Adding the same ID twice is a no-op (duplicate-click protection, T09). Contributions increase S, so G and R decrease.
 
 ## D8 — Where calculations run (Decided 22 Nov 2026)
-Calculations run **in the browser**, in a small JS module that mirrors the Python engine. The Python engine stays the reference implementation; both are checked against `tests/vectors.json`, so they can't drift apart. The app works without Flask (T12); Flask is needed only for optional AI explanations.
+Calculations run **in the browser**, in a small JS module that mirrors the Python engine. The Python engine stays the reference implementation; both are checked against `tests/vectors.json`, so they can't drift apart. Built 27 Dec 2026 as `frontend/js/engine.js`; the tests also compare both engines on 3,000 random budgets. The app works without Flask (T12); Flask is needed only for optional AI explanations.
 
 ## D9 — Currency symbol (Proposed, needs team confirmation)
 The user may choose how amounts are **shown**: ₪ (ILS, default) or $ (USD). This is a display label only:
