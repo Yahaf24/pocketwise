@@ -17,6 +17,7 @@ from pocketwise_engine.validation import ValidationError
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 mimetypes.add_type("text/javascript", ".js")  # some Windows setups say text/plain, which breaks JS modules
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 class ApiError(Exception):
@@ -47,9 +48,12 @@ def create_app(database_url: str | None = None, cookie_secure: bool = True, trus
     if trust_proxy if trust_proxy is not None else os.environ.get("TRUST_PROXY") == "1":
         app.wsgi_app = _real_address(ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1))
 
-    from . import accounts, budget
+    from . import accounts, budget, reminders
     app.register_blueprint(accounts.bp)
     app.register_blueprint(budget.bp)
+    app.register_blueprint(reminders.bp)
+    if os.environ.get("VAPID_PRIVATE_KEY"):
+        reminders.start(app)
 
     @app.get("/")
     def home():
