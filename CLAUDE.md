@@ -36,6 +36,7 @@ frontend/css/goal-light.css  styles for the goal light and the celebration banne
 frontend/js/motion-settings.js  one "celebration animations" on/off for all effects, saved in localStorage
                              (celebrationsEnabled, setCelebrationsEnabled; effects check celebrationMotionAllowed())
 frontend/privacy.html        what is stored and where (Hebrew); keep it true when storage or hosting changes
+frontend/js/i18n.js, ar.js, en.js   Hebrew / Arabic / English (D14): wrap new UI text in t() and add it to ar.js and en.js
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
 Dockerfile                   how the host (Railway) installs and starts the server; built and started by GitHub's tests
 backend/app/                 Flask server: accounts.py (sign-up, login, sessions, change password, delete account),
