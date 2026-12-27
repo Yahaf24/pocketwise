@@ -5,6 +5,7 @@
 // createApi(fetch) talks to the server; createAuth(api) holds the logic, so tests can pass a fake api.
 // getAuth() returns null when the site has no accounts server (for example on GitHub Pages): guest mode only.
 
+import { t } from "./i18n.js";
 import { checkEmail, checkPassword, checkUsername, friendlyAuthError } from "./auth-validation.js";
 
 const API_URL = new URL("../api/", import.meta.url).href; // this file is served as /js/auth.js
@@ -44,7 +45,7 @@ export function createAuth(api) {
     },
 
     async signIn({ email, password }) {
-      const bad = checkEmail(email) || (password ? "" : "צריך למלא סיסמה.");
+      const bad = checkEmail(email) || (password ? "" : t("צריך למלא סיסמה."));
       return bad ? fail(bad) : send("POST", "login", { email: email.trim(), password });
     },
 
@@ -52,13 +53,13 @@ export function createAuth(api) {
 
     /** Needs the current password. Other browsers are logged out; this one stays logged in. */
     async changePassword({ password, newPassword }) {
-      const bad = (password ? "" : "צריך למלא סיסמה.") || checkPassword(newPassword);
+      const bad = (password ? "" : t("צריך למלא סיסמה.")) || checkPassword(newPassword);
       return bad ? fail(bad) : send("POST", "password", { password, newPassword });
     },
 
     /** Deletes the account and everything saved in it. The password is asked again. */
     async deleteAccount(password) {
-      return password ? send("DELETE", "me", { password }) : fail("צריך למלא סיסמה.");
+      return password ? send("DELETE", "me", { password }) : fail(t("צריך למלא סיסמה."));
     },
 
     /** { username, email, currency }, or null for a guest. Throws when the server can't answer, so a
