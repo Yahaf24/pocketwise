@@ -1,8 +1,10 @@
 // Where the user's budget is saved.
 //   Guest mode (no account): in this browser only, localStorage key "pocketwise.guest.v1" (V1 behaviour, kept).
-//   Account mode (logged in): in Supabase, tables budgets / expenses / goals. Row Level Security makes sure
-//   each user reads and writes only their own rows; this code never sends a user_id, the database fills it in.
+//   Account mode (logged in): on our server (backend/app/budget.py), which takes the user from the session
+//   cookie. This code never sends a user id.
 // Both stores have the same methods, and every amount is integer agorot (CLAUDE.md rule 2).
+
+import { friendlyAuthError } from "./auth-validation.js";
 
 const GUEST_KEY = "pocketwise.guest.v1";
 const MAX_AGOROT = 1_000_000_000; // ₪10,000,000 (D2)
@@ -60,48 +62,26 @@ export function createGuestStore(storage = globalThis.localStorage) {
 }
 
 // ---------- account mode ----------
-function must({ data, error }) {
-  if (error) throw new Error(error.message || "database error");
-  return data;
-}
-
-export function createAccountStore(client) {
-  const db = (table) => client.from(table);
+export function createAccountStore(api) {
+  const send = async (method, path, body) => {
+    const { status, data } = await api(method, path, body);
+    if (status < 200 || status >= 300 || !data) throw new Error(friendlyAuthError(data?.error));
+    return data;
+  };
   return {
     mode: "account",
-    async getIncome() {
-      const row = must(await db("budgets").select("monthly_income_agorot").maybeSingle());
-      return row?.monthly_income_agorot ?? 0;
-    },
-    async setIncome(agorot) {
-      checkAgorot(agorot);
-      must(await db("budgets").upsert({ monthly_income_agorot: agorot, updated_at: new Date().toISOString() }));
-    },
-    async listExpenses() {
-      const rows = must(await db("expenses").select("id, name, amount_agorot, kind").order("created_at"));
-      return rows.map((r) => ({ id: r.id, name: r.name, amount: r.amount_agorot, kind: r.kind }));
-    },
-    async addExpense(expense) {
-      const e = checkExpense(expense);
-      const r = must(await db("expenses").insert({ name: e.name, amount_agorot: e.amount, kind: e.kind })
-        .select("id").single());
-      return { id: r.id, ...e };
-    },
-    async removeExpense(id) { must(await db("expenses").delete().eq("id", id)); },
-    async getGoal() {
-      const r = must(await db("goals").select("name, target_agorot, initial_saved_agorot, deadline").maybeSingle());
-      return r && { name: r.name, target: r.target_agorot, initialSaved: r.initial_saved_agorot, deadline: r.deadline };
-    },
-    async setGoal(goal) {
-      const g = checkGoal(goal);
-      must(await db("goals").upsert({ name: g.name, target_agorot: g.target, initial_saved_agorot: g.initialSaved,
-        deadline: g.deadline, updated_at: new Date().toISOString() }));
-    },
+    async getIncome() { return (await send("GET", "income")).income; },
+    async setIncome(agorot) { checkAgorot(agorot); await send("PUT", "income", { income: agorot }); },
+    async listExpenses() { return (await send("GET", "expenses")).expenses; },
+    async addExpense(expense) { return (await send("POST", "expenses", checkExpense(expense))).expense; },
+    async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
+    async getGoal() { return (await send("GET", "goal")).goal; },
+    async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },
   };
 }
 
 /** The store for the current visitor: their account if logged in, otherwise this browser (guest mode). */
 export async function getStore(auth) {
   const user = auth ? await auth.getUser() : null;
-  return user ? createAccountStore(auth.client) : createGuestStore();
+  return user ? createAccountStore(auth.api) : createGuestStore();
 }
