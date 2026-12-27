@@ -5,10 +5,12 @@
 // Both stores have the same methods, and every amount is integer agorot (CLAUDE.md rule 2).
 
 import { friendlyAuthError } from "./auth-validation.js";
+import { addContribution } from "./engine.js";
 
 const GUEST_KEY = "pocketwise.guest.v1";
 const MAX_AGOROT = 1_000_000_000; // ₪10,000,000 (D2)
 const KINDS = ["essential", "flexible"];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EXPENSE_GONE = "ההוצאה כבר לא קיימת. רעננו את הדף.";
 
 function checkAgorot(value, { min = 0 } = {}) {
@@ -27,8 +29,14 @@ function checkGoal({ name, target, initialSaved = 0, deadline }) {
   if (!n || n.length > 60) throw new RangeError("goal name must be 1–60 characters");
   checkAgorot(target, { min: 1 });
   checkAgorot(initialSaved);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(deadline))) throw new RangeError("deadline must be YYYY-MM-DD");
+  if (!DATE.test(String(deadline))) throw new RangeError("deadline must be YYYY-MM-DD");
   return { name: n, target, initialSaved, deadline };
+}
+
+function checkContribution({ id, amount, date }) {
+  checkAgorot(amount, { min: 1 });
+  if (!DATE.test(String(date))) throw new RangeError("date must be YYYY-MM-DD");
+  return { id, amount, date };
 }
 
 /** Is anything saved in this budget? */
@@ -36,11 +44,11 @@ export const hasBudget = ({ income, expenses, goal }) => Boolean(income || expen
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage) {
-  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null });
+  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [] });
   const read = () => {
     try {
       const data = JSON.parse(storage.getItem(GUEST_KEY));
-      return data?.version === 1 ? data : empty();
+      return data?.version === 1 ? { ...empty(), ...data } : empty(); // older data has no contributions
     } catch {
       return empty();
     }
@@ -66,6 +74,13 @@ export function createGuestStore(storage = globalThis.localStorage) {
     async removeExpense(id) { const d = read(); d.expenses = d.expenses.filter((e) => e.id !== id); write(d); },
     async getGoal() { return read().goal; },
     async setGoal(goal) { const d = read(); d.goal = checkGoal(goal); write(d); },
+    async listContributions() { return read().contributions; },
+    async addContribution(contribution) {
+      const d = read();
+      if (!d.goal) throw new Error(friendlyAuthError("no_goal"));
+      d.contributions = addContribution(d.contributions, checkContribution(contribution)); write(d);
+    },
+    async removeContribution(id) { const d = read(); d.contributions = d.contributions.filter((c) => c.id !== id); write(d); },
     /** Everything saved in this browser, e.g. to offer copying it into a new account. */
     async exportAll() { return read(); },
     async clear() { storage.removeItem(GUEST_KEY); },
@@ -92,10 +107,14 @@ export function createAccountStore(api) {
     async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
     async getGoal() { return (await send("GET", "goal")).goal; },
     async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },
+    async listContributions() { return (await send("GET", "contributions")).contributions; },
+    async addContribution(contribution) { await send("POST", "contributions", checkContribution(contribution)); },
+    async removeContribution(id) { await send("DELETE", `contributions/${encodeURIComponent(id)}`); },
     /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
-    async importBudget({ income, expenses, goal }) {
+    async importBudget({ income, expenses, goal, contributions }) {
       checkAgorot(income);
-      await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal) });
+      await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
+        contributions: contributions.map(checkContribution) });
     },
   };
 }

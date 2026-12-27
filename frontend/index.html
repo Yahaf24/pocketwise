@@ -51,7 +51,8 @@
           <h2 id="home-goal-title">היעד שלי</h2>
           <div id="home-light" hidden></div>
           <div id="home-goal" class="stack-small"></div>
-          <a class="button primary" href="#goal" id="home-goal-link">ליעד שלי</a>
+          <button id="home-add-saving" type="button" class="primary" hidden><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת חיסכון</button>
+          <a class="button secondary" href="#goal" id="home-goal-link">ליעד שלי</a>
         </section>
         <section class="card" aria-labelledby="home-expenses-title">
           <h2 id="home-expenses-title">ההוצאות הגדולות</h2>
@@ -92,6 +93,11 @@
           <div id="goal-light" hidden></div>
           <div id="answer" class="stack-small" aria-live="polite"></div>
         </section>
+        <section id="savings" class="card" aria-labelledby="savings-title" hidden>
+          <h2 id="savings-title">החיסכון שלי</h2>
+          <ul id="savings-list" class="expenses"></ul>
+          <button id="add-saving" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת חיסכון</button>
+        </section>
         <section id="alternatives" class="stack" hidden>
           <h2>אפשרויות להתאמת התוכנית</h2>
           <div id="alternative-list" class="stack"></div>
@@ -108,11 +114,12 @@
             <input id="goal-target" name="target" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="goal-target-error">
             <span id="goal-target-error" class="field-error"></span>
           </label>
-          <label for="goal-saved">כמה כבר חסכתם?
+          <label for="goal-saved">סכום התחלתי
             <input id="goal-saved" name="saved" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="0" aria-describedby="goal-saved-error">
             <span id="goal-saved-error" class="field-error"></span>
           </label>
         </div>
+        <p class="hint">מה שחוסכים מעכשיו מוסיפים בכפתור "הוספת חיסכון", והוא מצטרף לסכום ההתחלתי.</p>
         <label for="goal-deadline">עד מתי?
           <input id="goal-deadline" name="deadline" type="date" aria-describedby="goal-deadline-error">
           <span id="goal-deadline-error" class="field-error"></span>
@@ -168,6 +175,23 @@
     <div class="buttons"><button type="submit" class="primary">שמירה</button>
       <button id="expense-cancel" type="button" class="secondary">ביטול</button>
       <button id="expense-remove" type="button" class="danger">הסרת ההוצאה</button></div>
+  </form>
+</dialog>
+
+<dialog id="saving-dialog" aria-labelledby="saving-title">
+  <form id="saving-form" novalidate>
+    <h2 id="saving-title">הוספת חיסכון</h2>
+    <p id="saving-status" class="status error" role="alert"></p>
+    <label for="saving-amount">כמה חסכתם?
+      <input id="saving-amount" name="amount" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="saving-amount-error">
+      <span id="saving-amount-error" class="field-error"></span>
+    </label>
+    <label for="saving-date">מתי?
+      <input id="saving-date" name="date" type="date" aria-describedby="saving-date-error">
+      <span id="saving-date-error" class="field-error"></span>
+    </label>
+    <div class="buttons"><button type="submit" class="primary">שמירה</button>
+      <button id="saving-cancel" type="button" class="secondary">ביטול</button></div>
   </form>
 </dialog>
 

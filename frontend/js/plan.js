@@ -3,7 +3,7 @@
 // The goal changes only when the user saves the form or confirms an alternative (CLAUDE.md rules 3 and 4).
 
 import { getAuth } from "./auth.js";
-import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, formatMoney, goalLight, monthlySummary, parseAmount } from "./engine.js";
+import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, formatMoney, goalLight, monthlySummary, parseAmount, totalContributed } from "./engine.js";
 import { renderGoalLight } from "./goal-light.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
@@ -11,13 +11,15 @@ import { createGuestStore, getStore, hasBudget } from "./storage.js";
 const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = "צריך למלא סכום, למשל 1200 או 49.90.";
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VIEWS = ["home", "budget", "goal", "settings"];
 
 let store;
+let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
 let editing = null; // the expense open in the window, or null when adding a new one
-let state = { income: 0, expenses: [], goal: null };
+let state = { income: 0, expenses: [], goal: null, contributions: [] };
 
 /** Today in the user's own time zone. */
 function today() {
@@ -100,15 +102,16 @@ async function save(button, action, done, showError = (text) => say(text, "error
 }
 
 async function load() {
-  const [income, expenses, goal] = await Promise.all([store.getIncome(), store.listExpenses(), store.getGoal()]);
-  state = { income, expenses, goal };
+  const [income, expenses, goal, contributions] =
+    await Promise.all([store.getIncome(), store.listExpenses(), store.getGoal(), store.listContributions()]);
+  state = { income, expenses, goal, contributions };
   guestData = await createGuestStore().exportAll();
   render();
 }
 
 // ---------- results ----------
 function render() {
-  const { income, expenses, goal } = state;
+  const { income, expenses, goal, contributions } = state;
   const empty = !hasBudget(state);
   renderBrowserData(empty);
   $("welcome").hidden = !empty || !$("copy-offer").hidden;
@@ -135,6 +138,7 @@ function render() {
     : [el("li", "muted", "עוד אין הוצאות.")]));
 
   $("goal-light").hidden = $("home-light").hidden = !goal;
+  $("home-add-saving").hidden = $("savings").hidden = !goal;
   $("home-goal-link").textContent = goal ? "ליעד שלי" : "הגדרת יעד";
   if (!goal) {
     $("answer").replaceChildren(el("p", "muted", "אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן."));
@@ -142,14 +146,36 @@ function render() {
     $("alternatives").hidden = true;
     return;
   }
-  const a = assess(income, expenses, { target: goal.target, saved: goal.initialSaved, deadline: goal.deadline }, today());
+  const saved = goal.initialSaved + totalContributed(contributions);
+  const a = assess(income, expenses, { target: goal.target, saved, deadline: goal.deadline }, today());
   const light = goalLight(a.status);
   renderGoalLight($("goal-light"), light);
   renderGoalLight($("home-light"), light, { previousLight: light }); // the same light, without celebrating twice
   $("home-goal").replaceChildren(...goalProgress(a, goal), ...(a.status === FEASIBLE
     ? [el("p", "", "לחסוך ", el("strong", "", money(a.required_monthly)), ` בחודש, עוד ${months(a.months)}.`)] : []));
+  renderSavings(goal, contributions);
   renderAnswer(a, goal);
   renderAlternatives(a, goal);
+}
+
+/** Newest first, with the starting amount at the end, so the rows add up to what was saved. */
+function renderSavings(goal, contributions) {
+  const newestFirst = [...contributions].reverse().sort((a, b) => b.date.localeCompare(a.date));
+  const rows = newestFirst.map((c) => {
+    const row = el("li", "", el("span", "name", showDate(c.date)), money(c.amount));
+    const remove = el("button", "edit", icon("remove"));
+    remove.type = "button";
+    remove.setAttribute("aria-label", `הסרת החיסכון מ-${showDate(c.date)}, ${formatMoney(c.amount)}`);
+    remove.addEventListener("click", async () => {
+      if (await confirmChange("להסיר את החיסכון?", "כן, להסיר", [money(c.amount), ` מ-${showDate(c.date)} יירדו מהסכום שנחסך.`]))
+        save(remove, () => store.removeContribution(c.id), "החיסכון הוסר.");
+    });
+    row.append(remove);
+    return row;
+  });
+  if (goal.initialSaved) rows.push(el("li", "", el("span", "name", "סכום התחלתי"), money(goal.initialSaved)));
+  if (!rows.length) rows.push(el("li", "muted", "עוד אין חיסכון רשום. גם סכום קטן הוא התחלה."));
+  $("savings-list").replaceChildren(...rows);
 }
 
 /** What a guest saved in this browser: offered to an empty account, and removable in the settings. */
@@ -286,6 +312,15 @@ function openExpense(expense) {
   $("expense-dialog").showModal();
 }
 
+function openSaving() {
+  savingId = crypto.randomUUID();
+  $("saving-amount").value = "";
+  $("saving-date").value = $("saving-date").max = today();
+  $("saving-status").textContent = "";
+  validate([[$("saving-amount"), ""], [$("saving-date"), ""]]);
+  $("saving-dialog").showModal();
+}
+
 function setUpForms() {
   const onSubmit = (id, handler) => $(id).addEventListener("submit", (event) => {
     event.preventDefault();
@@ -312,13 +347,24 @@ function setUpForms() {
   $("expense-remove").addEventListener("click", (event) =>
     saveExpense(event.currentTarget, () => store.removeExpense(editing.id), "ההוצאה הוסרה."));
 
+  for (const id of ["add-saving", "home-add-saving"]) $(id).addEventListener("click", openSaving);
+  $("saving-cancel").addEventListener("click", () => $("saving-dialog").close());
+  onSubmit("saving-form", async (form, button) => {
+    const amount = parseAmount($("saving-amount").value), date = $("saving-date").value;
+    if (!validate([[$("saving-amount"), amount === null ? AMOUNT_HELP : amount === 0 ? "הסכום צריך להיות גדול מ-0." : ""],
+      [$("saving-date"), DATE.test(date) && date <= today() ? "" : "צריך לבחור את התאריך של היום או תאריך שעבר."]])) return;
+    const contribution = { id: savingId, amount, date };
+    if (await save(button, () => store.addContribution(contribution), "החיסכון נוסף. כל הכבוד!",
+      (text) => { $("saving-status").textContent = text; })) $("saving-dialog").close();
+  });
+
   onSubmit("goal-form", (form, button) => {
     const name = $("goal-name").value.trim(), target = parseAmount($("goal-target").value);
     const initialSaved = parseAmount($("goal-saved").value.trim() || "0"), deadline = $("goal-deadline").value;
     if (validate([[$("goal-name"), name ? "" : "צריך לתת שם ליעד."],
       [$("goal-target"), target === null ? AMOUNT_HELP : target === 0 ? "היעד צריך להיות גדול מ-0." : ""],
       [$("goal-saved"), initialSaved === null ? AMOUNT_HELP : ""],
-      [$("goal-deadline"), /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline > today() ? "" : "צריך לבחור תאריך עתידי."]]))
+      [$("goal-deadline"), DATE.test(deadline) && deadline > today() ? "" : "צריך לבחור תאריך עתידי."]]))
       save(button, () => store.setGoal({ name, target, initialSaved, deadline }), "היעד נשמר.");
   });
 
@@ -336,7 +382,7 @@ function setUpBrowserData() {
   $("copy-no").addEventListener("click", () => { copyDeclined = true; render(); });
   $("clear-browser").addEventListener("click", async () => {
     const question = [store.mode === "account" ? "התקציב שנשמר בלי חשבון יימחק מהדפדפן הזה. מה ששמור בחשבון יישאר."
-      : "ההכנסה, ההוצאות והיעד יימחקו מהדפדפן הזה, ואי אפשר לשחזר אותם."];
+      : "ההכנסה, ההוצאות, היעד והחיסכון יימחקו מהדפדפן הזה, ואי אפשר לשחזר אותם."];
     if (!await confirmChange("למחוק את הנתונים מהדפדפן?", "כן, למחוק", question)) return;
     await guest.clear();
     location.reload(); // start clean, with empty forms

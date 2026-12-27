@@ -89,6 +89,17 @@ function reduceFlexible(balance, required, flexibleTotal) {
   return { available: true, reduction_needed: needed, flexible_total: flexibleTotal, monthly_remainder: 0 };
 }
 
+// ---------- savings (D7) ----------
+/** A new list with the contribution { id, amount, date }, unless its id is already there (double-click protection). */
+export function addContribution(contributions, contribution) {
+  if (!Number.isSafeInteger(contribution.amount) || contribution.amount <= 0) throw new RangeError("the contribution must be more than 0");
+  if (!contribution.id) throw new RangeError("missing contribution id");
+  return contributions.some((c) => c.id === contribution.id) ? [...contributions] : [...contributions, { ...contribution }];
+}
+
+/** Sum of the contributions in agorot. Goal saved = initial amount + this total. */
+export const totalContributed = (contributions) => contributions.reduce((total, c) => total + c.amount, 0);
+
 // ---------- input and display (D2, D9, D11) ----------
 /** Text such as "1,200.50" or "₪800" -> integer agorot, or null when it isn't a valid amount. */
 export function parseAmount(text) {
