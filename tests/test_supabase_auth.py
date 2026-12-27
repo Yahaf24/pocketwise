@@ -49,6 +49,13 @@ def test_anonymous_visitors_get_nothing():
     assert "revoke all on public.profiles, public.budgets, public.expenses, public.goals from anon" in SQL
 
 
+def test_signed_in_users_get_table_access():
+    """Without grants every query fails with 'permission denied' (found when running rls_test.sql)."""
+    assert "grant select, insert, update, delete on public.budgets, public.expenses, public.goals to authenticated" in SQL
+    assert "grant select on public.profiles to authenticated" in SQL
+    assert "grant update (username, currency) on public.profiles to authenticated" in SQL
+
+
 def test_money_columns_are_integer_agorot():
     money = re.findall(r"^\s*(\w+_agorot)\s+(\w+)", RAW_SQL, flags=re.M)
     assert money
