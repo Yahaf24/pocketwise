@@ -7,7 +7,7 @@ The full specification lives in the claude.ai Project "data science" (project de
 Calculation rules and settled decisions: `docs/DECISIONS.md` — read it before touching anything in `backend/pocketwise_engine/`.
 
 ## Stack (V1)
-- Frontend: plain HTML + CSS + JavaScript (no framework), responsive, accessible forms. UI in Hebrew, RTL (D10). Calculations run in a JS mirror of the engine, checked against `tests/vectors.json` (D8). *(not built yet)*
+- Frontend: plain HTML + CSS + JavaScript (no framework), responsive, accessible forms. UI in Hebrew, RTL (D10). Calculations run in a JS mirror of the engine, checked against `tests/vectors.json` (D8): `frontend/js/engine.js`. Change both engines together.
 - Backend: Python 3.11+, Flask server in `backend/app/` for optional accounts (D13). It only checks and stores data.
 - Calculation engine: `backend/pocketwise_engine/` — pure Python, no Flask, no I/O. **Built and tested.**
 - Storage: guest mode = browser LocalStorage (no account needed, always kept). Optional accounts (D13): the Flask server + Neon Postgres. The database address lives only in `.env` and the host's settings, never in `frontend/` or git. Supabase (D12) is no longer used by the pages; `supabase/` stays until Dania and Nahla confirm D13.
@@ -26,6 +26,8 @@ python -m app.migrate        # from backend/: create/update tables in DATABASE_U
 backend/pocketwise_engine/   calculation engine: engine.py (assess, alternatives, contributions),
                              months.py (planning_months, add_months), validation.py (parse_amount → agorot, parse_goal, ...),
                              display.py (format_money: ₪/$ symbol, display only)
+frontend/plan.html           budget and goal screen: income, expenses, goal, result, alternatives A/B/C (js/plan.js, css/plan.css)
+frontend/js/engine.js        browser copy of the engine (D8): assess, planningMonths, parseAmount, formatMoney, goalLight
 frontend/js/money-rain.js    decorative "money rain" when the goal becomes Already Achieved (shouldCelebrate, moneyRain)
 frontend/js/goal-light.js    goal light from goal_light(status) + celebration on reaching the goal (D11)
 frontend/js/party-lights.js  decorative twinkling string lights for the celebration
@@ -78,5 +80,6 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 - Phase 4 engine: implemented with tests (T01–T06, T08, T09 at engine level), plus stage-2 hardening: month edge cases, status order, alternative C boundaries, validation edges, `total_contributed()` (S = initial amount + contributions). Plus `format_money()` (₪/$, D9). 94 tests passing.
 - Decided 22 Nov 2026: D8 = calculations in the browser (JS mirror), D2 = hide ".00" on whole amounts, D10 = Hebrew RTL UI. D9 still needs team confirmation.
 - 20 Dec 2026: Supabase accounts (D12) built. 27 Dec 2026: replaced by our own Flask server + Neon (D13) on `feature/neon-server`; plan in `docs/NEON-SERVER-PLAN.md`. Tested locally only: not connected to Neon and not online yet. Dania and Nahla still to confirm D13.
-- Next: put the spec into `docs/PRD.md`, then the JS mirror of the engine. Budget screens: not started.
+- 27 Dec 2026: JS mirror of the engine and the budget and goal screen built on `feature/budget-screen`, for guests and accounts. Not built yet: rejecting suggestions (D5), a confirmed plan and its review (D6), a contributions list (D7; "already saved" is edited in the goal form).
+- Next: put the spec into `docs/PRD.md`, connect the server to Neon.
 - 5-minute project pitch deck (English, for Ofek): https://claude.ai/artifact/HzYt1GjXKF5KT3Zq4G8JjS
