@@ -81,6 +81,10 @@ create policy "goals: delete own" on public.goals for delete to authenticated us
 
 -- Visitors who are not signed in get no access at all (RLS already blocks them; this removes the grants too).
 revoke all on public.profiles, public.budgets, public.expenses, public.goals from anon;
+-- Signed-in users need table access for the policies above to apply (new Supabase projects may not grant
+-- it automatically). RLS still limits every row to its owner.
+grant select, insert, update, delete on public.budgets, public.expenses, public.goals to authenticated;
+grant select on public.profiles to authenticated;
 -- Users may change only their username and currency, never their id.
 revoke update on public.profiles from authenticated;
 grant update (username, currency) on public.profiles to authenticated;

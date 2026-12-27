@@ -70,5 +70,6 @@ do $$ begin
 end $$;
 
 reset role;
-select 'RLS OK' as result;
 rollback;
+-- Reached only if every check above passed (any failure stops the script with an error).
+select 'RLS OK' as result;
