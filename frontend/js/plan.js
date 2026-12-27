@@ -9,6 +9,7 @@ import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fing
 import { renderGoalLight } from "./goal-light.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { daysSinceLastVisit, nudges, setUpReminderSettings } from "./reminders.js";
+import { setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -526,6 +527,8 @@ export async function initPlan() {
     store = await getStore(auth);
     setUpSettings(user);
     daysAway = daysSinceLastVisit();
+    setUpPurchase(() => ({ income: state.income, expenses: state.expenses, plan: state.plan,
+      goal: state.goal && goalNow(state.goal, state.contributions) }), today);
     await load();
     setUpReminderSettings(user, say).catch(() => {}); // the app works without reminders
   } catch (e) {
