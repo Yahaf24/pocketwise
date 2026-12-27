@@ -25,6 +25,13 @@
 
   <section id="view-home" class="view" hidden>
     <h1 tabindex="-1" id="greeting">הבית שלי</h1>
+    <div id="copy-offer" class="card" hidden>
+      <h2>להעתיק את התקציב מהדפדפן לחשבון?</h2>
+      <p id="copy-text"></p>
+      <p class="muted">אם זה לא התקציב שלכם, אפשר לדלג. העותק בדפדפן יישאר, ואפשר למחוק אותו בהגדרות.</p>
+      <div class="buttons"><button id="copy-yes" type="button" class="primary">כן, להעתיק</button>
+        <button id="copy-no" type="button" class="secondary">לא עכשיו</button></div>
+    </div>
     <div id="welcome" class="card" hidden>
       <h2>כמה נשאר לי, ומתי אגיע ליעד?</h2>
       <p>מתכנן תקציב ויעד חיסכון לסטודנטים. שלושה צעדים קצרים:</p>
@@ -125,6 +132,12 @@
           <a class="button primary" href="auth/signup.html">הרשמה</a><a class="button secondary" href="auth/login.html">התחברות</a>
         </div>
         <div id="member-links" class="buttons" hidden><a class="button secondary" href="auth/account.html">ניהול החשבון והתנתקות</a></div>
+        <div class="links"><a href="privacy.html">פרטיות: מה נשמר ואיפה</a></div>
+      </section>
+      <section id="browser-data" class="card" hidden>
+        <h2>נתונים בדפדפן הזה</h2>
+        <p>התקציב ששמרתם כאורח נמצא בדפדפן הזה, וכל מי שמשתמש בו יכול לראות אותו.</p>
+        <button id="clear-browser" type="button" class="secondary">מחיקה מהדפדפן הזה</button>
       </section>
       <section class="card">
         <h2>חגיגה כשמגיעים ליעד</h2>
@@ -159,11 +172,11 @@
 </dialog>
 
 <dialog id="confirm" aria-labelledby="confirm-title">
-  <h2 id="confirm-title">לעדכן את היעד?</h2>
+  <h2 id="confirm-title"></h2>
   <p id="confirm-text"></p>
   <p class="muted">שום דבר לא ישתנה בלי האישור שלכם.</p>
   <form method="dialog" class="buttons">
-    <button value="yes" class="primary">כן, לעדכן</button>
+    <button id="confirm-yes" value="yes" class="primary"></button>
     <button value="no" class="secondary">לא עכשיו</button>
   </form>
 </dialog>

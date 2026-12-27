@@ -4,7 +4,6 @@ body.app { padding: 0 max(16px, env(safe-area-inset-left, 0px)) calc(96px + env(
 .view, .stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .stack-small { display: flex; flex-direction: column; gap: 10px; }
 h1:focus { outline: none; } /* focused only by the page when the screen changes, so screen readers announce it */
-h2 { font-family: var(--font); font-size: 18px; margin: 0; }
 .columns { display: grid; gap: 18px; align-items: start; }
 .columns > * { min-width: 0; }
 .icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

@@ -35,6 +35,11 @@ def _text(body: dict, field: str) -> str:
     return value
 
 
+def _check_new_password(password: str, field: str) -> None:
+    if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
+        raise ValidationError(field, "8-72 characters")
+
+
 def _hash(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
@@ -102,8 +107,7 @@ def signup():
         raise ValidationError("username", "3-30 letters, digits, . _ -")
     if len(email) > 254 or not EMAIL.fullmatch(email):
         raise ValidationError("email", "not a valid email")
-    if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
-        raise ValidationError("password", "8-72 characters")
+    _check_new_password(password, "password")
     password_hash = generate_password_hash(password)
     try:
         with connect() as conn:
@@ -149,6 +153,24 @@ def me():
     with connect() as conn:
         user = current_user(conn)
     return jsonify(user=user and _public(user))
+
+
+@bp.post("/password")
+def change_password():
+    """Needs the current password. Every other browser is logged out; this one gets a new session."""
+    body = json_body()
+    password, new_password = _text(body, "password"), _text(body, "newPassword")
+    _check_new_password(new_password, "newPassword")
+    with connect() as conn:
+        user = require_user(conn)
+        stored = conn.execute("select password_hash from users where id = %s", (user["id"],)).fetchone()
+        if _password_is_right(conn, user["email"], stored["password_hash"], password[:PASSWORD_MAX + 1]):
+            conn.execute("update users set password_hash = %s where id = %s",
+                         (generate_password_hash(new_password), user["id"]))
+            conn.execute("delete from sessions where user_id = %s", (user["id"],))
+            return _start_session(conn, user)
+    # Outside the block, so the failed attempt is saved.
+    raise ApiError(403, "wrong_password")
 
 
 @bp.delete("/me")

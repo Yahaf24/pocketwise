@@ -50,6 +50,12 @@ export function createAuth(api) {
 
     signOut: () => send("POST", "logout"),
 
+    /** Needs the current password. Other browsers are logged out; this one stays logged in. */
+    async changePassword({ password, newPassword }) {
+      const bad = (password ? "" : "צריך למלא סיסמה.") || checkPassword(newPassword);
+      return bad ? fail(bad) : send("POST", "password", { password, newPassword });
+    },
+
     /** Deletes the account and everything saved in it. The password is asked again. */
     async deleteAccount(password) {
       return password ? send("DELETE", "me", { password }) : fail("צריך למלא סיסמה.");
