@@ -228,7 +228,7 @@ test("a guest budget is copied to the account without ids, and stays in the brow
   const api = fakeApi({ "POST import": [201, { ok: true }] });
   await createAccountStore(api).importBudget(await guest.exportAll());
   assert.deepEqual(api.calls, [["POST", "import", { income: 0, expenses: [{ name: "Rent", amount: 220000, kind: "essential", category: "other" }],
-    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" }, contributions: [], plan: null, rejections: [], categoryBudgets: {} }]]);
+    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" }, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [] }]]);
   assert.equal(hasBudget(await guest.exportAll()), true);
   const full = createAccountStore(fakeApi({ "POST import": [409, { error: "account_not_empty" }] }));
   await assert.rejects(full.importBudget(await guest.exportAll()), /כבר יש נתונים/);

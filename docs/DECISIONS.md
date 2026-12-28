@@ -149,3 +149,7 @@ The goal screen shows the percent saved, saved, left, total, the monthly saving 
 ## D19 (Proposed): expense categories and planned budget
 
 Each expense has a category (food, transport, clothes, going out, subscriptions, other) and each category may have a planned monthly budget. The budget screen compares them: orange from 90% of the budget, red above it, and no warning without a budget. Actual means the monthly expenses already entered; there are no dated purchases. Database: 005_categories.sql, run before deploying.
+
+## D20 (Proposed): Reward Yourself
+
+When the goal is reached, the app suggests a small present: up to 20, 50, 100, 150 or 250 shekels by the free money of the month (up to 100, 300, 600, 1000, above), never more than the free money; with none, free ideas. Prices are our estimates. Choosing changes nothing. What the user says they paid is saved as a one-time expense in its own table (006_gifts.sql, run before deploying), not as a monthly expense.

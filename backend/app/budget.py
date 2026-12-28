@@ -202,6 +202,43 @@ def set_category_budget(category: str):
     return jsonify(ok=True)
 
 
+def _gift(body: dict) -> tuple[UUID, str, int, date]:
+    return _uuid(body), _name(body), _agorot(body, "amount", minimum=1), parse_date(body.get("date"), "date")
+
+
+def _save_gift(conn, user: dict, gift: tuple) -> None:
+    """The same id twice is one gift."""
+    conn.execute("insert into gifts (user_id, id, name, amount_agorot, paid_on) values (%s, %s, %s, %s, %s)"
+                 " on conflict (user_id, id) do nothing", (user["id"], *gift))
+
+
+@bp.get("/gifts")
+def list_gifts():
+    with connect() as conn:
+        rows = conn.execute("select id, name, amount_agorot, paid_on from gifts where user_id = %s"
+                            " order by paid_on, created_at, id", (require_user(conn)["id"],)).fetchall()
+    return jsonify(gifts=[{"id": r["id"], "name": r["name"], "amount": r["amount_agorot"], "date": r["paid_on"].isoformat()}
+                          for r in rows])
+
+
+@bp.post("/gifts")
+def add_gift():
+    with connect() as conn:
+        user = require_user(conn)
+        _save_gift(conn, user, _gift(json_body()))
+    return jsonify(ok=True), 201
+
+
+@bp.delete("/gifts/<uuid:gift_id>")
+def remove_gift(gift_id: UUID):
+    with connect() as conn:
+        removed = conn.execute("delete from gifts where id = %s and user_id = %s",
+                               (gift_id, require_user(conn)["id"])).rowcount
+    if not removed:
+        raise ApiError(404, "not_found")
+    return jsonify(ok=True)
+
+
 @bp.get("/goal")
 def get_goal():
     with connect() as conn:
@@ -324,6 +361,7 @@ def import_budget():
         if not isinstance(budgets, dict):
             raise ValidationError("categoryBudgets", "an object is required")
         budgets = [(_category(category), _agorot(budgets, category)) for category in budgets]
+        gifts = [_gift(g) for g in _list(body, "gifts")]
         if goal is None and (contributions or plan or rejections):
             raise ValidationError("goal", "savings and plans need a goal")
         conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two copies at once wait in line
@@ -342,6 +380,8 @@ def import_budget():
                          " from unnest(%s::text[], %s::bigint[], %s::text[], %s::text[])"
                          " with ordinality as e(name, amount, kind, category, place)",
                          (user["id"], names, amounts, kinds, categories))
+        for gift in gifts:
+            _save_gift(conn, user, gift)
         for category, amount in budgets:
             _save_category_budget(conn, user, category, amount)
         if goal:

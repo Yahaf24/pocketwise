@@ -45,6 +45,11 @@ function checkContribution({ id, amount, date }) {
   return { id, amount, date };
 }
 
+function checkGift({ id, name, amount, date }) {
+  const n = String(name ?? "").trim();
+  if (!n || n.length > 60) throw new RangeError("gift name must be 1–60 characters");
+  return { name: n, ...checkContribution({ id, amount, date }) };
+}
 const checkDate = (value) => { if (!DATE.test(String(value))) throw new RangeError("date must be YYYY-MM-DD"); };
 function checkPlan({ monthly, start }) {
   checkAgorot(monthly, { min: 1 });
@@ -64,7 +69,7 @@ export const hasBudget = ({ income, expenses, goal }) => Boolean(income || expen
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage) {
-  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {} });
+  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [] });
   const read = () => {
     try {
       const data = JSON.parse(storage.getItem(GUEST_KEY));
@@ -92,6 +97,13 @@ export function createGuestStore(storage = globalThis.localStorage) {
       return d.expenses[i];
     },
     async removeExpense(id) { const d = read(); d.expenses = d.expenses.filter((e) => e.id !== id); write(d); },
+    async listGifts() { return read().gifts; },
+    async addGift(gift) {
+      const checked = checkGift(gift), d = read();
+      if (!d.gifts.some((g) => g.id === checked.id)) d.gifts.push(checked);
+      write(d);
+    },
+    async removeGift(id) { const d = read(); d.gifts = d.gifts.filter((g) => g.id !== id); write(d); },
     async getCategoryBudgets() { return read().categoryBudgets; },
     async setCategoryBudget(category, agorot) {
       checkCategory(category); checkAgorot(agorot);
@@ -149,6 +161,9 @@ export function createAccountStore(api) {
       return (await send("PUT", `expenses/${encodeURIComponent(id)}`, checkExpense(expense))).expense;
     },
     async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
+    async listGifts() { return (await send("GET", "gifts")).gifts; },
+    async addGift(gift) { await send("POST", "gifts", checkGift(gift)); },
+    async removeGift(id) { await send("DELETE", `gifts/${encodeURIComponent(id)}`); },
     async getCategoryBudgets() { return (await send("GET", "category-budgets")).budgets; },
     async setCategoryBudget(category, agorot) {
       checkAgorot(agorot);
@@ -165,10 +180,10 @@ export function createAccountStore(api) {
     async listRejections() { return (await send("GET", "rejections")).rejections; },
     async rejectSuggestion({ type, fingerprint }) { await send("PUT", `rejections/${type}`, { fingerprint }); },
     /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
-    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {} }) {
+    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [] }) {
       checkAgorot(income);
       await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
-        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets });
+        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift) });
     },
   };
 }

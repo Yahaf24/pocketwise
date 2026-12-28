@@ -7,11 +7,12 @@ import { getAuth } from "./auth.js";
 import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { CATEGORIES, categoryRows, renderCategoryChart } from "./category-chart.js";
+import { setUpGift } from "./gift.js";
 import { goalMeter } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
 import { renderMonthDonut } from "./month-donut.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
-import { setUpPurchase } from "./purchase.js";
+import { advise, setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
 import { showWelcome } from "./welcome.js";
 
@@ -28,7 +29,8 @@ let compareAgain = false; // the user asked to see rejected suggestions again (D
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
 let editing = null; // the expense open in the window, or null when adding a new one
-let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, fingerprint: "" };
+let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], fingerprint: "" };
+let updateGift = () => {};
 
 /** Today in the user's own time zone. */
 function today() {
@@ -119,10 +121,32 @@ const budgetNow = () => ({ income: state.income, expenses: state.expenses, plan:
   goal: state.goal && goalNow(state.goal, state.contributions),
   savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) });
 
+const thisMonth = (items) => items.filter((item) => item.date.startsWith(today().slice(0, 7)));
+const giftsThisMonth = () => thisMonth(state.gifts).reduce((sum, gift) => sum + gift.amount, 0);
+/** Free money this month after expenses, what was saved and presents already bought. The goal is reached, so no plan. */
+const freeNow = () => advise(0, { ...budgetNow(), goal: null, plan: null, spentOnce: giftsThisMonth() }, today()).left;
+
+/** Presents that were recorded: one-time, so they are not part of the monthly expenses. */
+function renderOneTime(gifts) {
+  $("one-time").hidden = !gifts.length;
+  $("one-time-list").replaceChildren(...[...gifts].reverse().map((gift) => {
+    const row = el("li", "", el("span", "name", gift.name, el("small", "", showDate(gift.date))), money(gift.amount));
+    const remove = el("button", "edit", icon("remove"));
+    remove.type = "button";
+    remove.setAttribute("aria-label", t("הסרת ההוצאה {name}", { name: gift.name }));
+    remove.addEventListener("click", async () => {
+      if (await confirmChange(t("להסיר את ההוצאה?"), t("כן, להסיר"), [gift.name, " ", money(gift.amount)]))
+        save(remove, () => store.removeGift(gift.id), t("ההוצאה הוסרה."));
+    });
+    row.append(remove);
+    return row;
+  }));
+}
+
 async function load() {
-  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets] = await Promise.all([store.getIncome(), store.listExpenses(),
-    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets()]);
-  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts] = await Promise.all([store.getIncome(), store.listExpenses(),
+    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts()]);
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   render();
 }
@@ -153,7 +177,9 @@ function render() {
   $("goal-light").hidden = $("home-light").hidden = !goal;
   $("home-add-saving").hidden = $("savings").hidden = !goal;
   $("home-goal-link").textContent = goal ? t("ליעד שלי") : t("הגדרת יעד");
+  renderOneTime(state.gifts);
   if (!goal) {
+    updateGift({ achieved: false });
     $("answer").replaceChildren(el("p", "muted", t("אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן.")));
     $("home-goal").replaceChildren(el("p", "muted", t("על מה הייתם רוצים לחסוך? נבדוק יחד אם אפשר להגיע לזה בזמן.")));
     $("alternatives").hidden = $("my-plan").hidden = true;
@@ -170,6 +196,7 @@ function render() {
   $("home-goal").replaceChildren(...goalProgress(a, goal), ...(onPlan ? [planLine(plan, goal)]
     : review ? [el("p", "notice", t("כדאי לבדוק מחדש את התוכנית שלכם. הפרטים במסך היעד."))]
     : a.status === FEASIBLE ? [el("p", "", t("לחסוך "), el("strong", "", money(a.required_monthly)), t(" בחודש, עוד {months}.", { months: months(a.months) }))] : []));
+  updateGift({ achieved: a.status === ALREADY_ACHIEVED, goal: `${goal.name}|${goal.target}`, free: freeNow() });
   renderSavings(goal, contributions);
   renderPlan(a, goal, plan, review);
   renderAnswer(a, goal, onPlan, plan && !review);
@@ -555,9 +582,11 @@ export async function initPlan() {
     const user = auth ? await auth.getUser() : null;
     store = await getStore(auth);
     setUpSettings(user);
+    updateGift = setUpGift({ boxes: [$("gift"), $("home-gift")], dialog: $("gift-dialog"), today,
+      record: (gift, button) => save(button, () => store.addGift(gift), t("ההוצאה נוספה."), (text) => say(text, "error")) });
     await load();
     if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts
-    setUpPurchase(budgetNow, today);
+    setUpPurchase(() => ({ ...budgetNow(), spentOnce: giftsThisMonth() }), today);
   } catch (e) {
     say(e.message, "error"); // never fall back to guest data when an account can't be reached
     return;
