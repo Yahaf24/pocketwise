@@ -8,6 +8,7 @@ import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fing
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { renderGoalLight } from "./goal-light.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
+import { setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -516,6 +517,9 @@ export async function initPlan() {
     store = await getStore(auth);
     setUpSettings(user);
     await load();
+    setUpPurchase(() => ({ income: state.income, expenses: state.expenses, plan: state.plan,
+      goal: state.goal && goalNow(state.goal, state.contributions),
+      savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) }), today);
   } catch (e) {
     say(e.message, "error"); // never fall back to guest data when an account can't be reached
     return;
