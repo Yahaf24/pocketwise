@@ -74,7 +74,7 @@ function showBanner() {
 /* ---------- fireworks, confetti and emoji on one canvas ---------- */
 
 const COLORS = ["#1F6B57", "#7FD1B9", "#F2C14E", "#F07A62", "#7C6CF2", "#3AA0FF", "#FFFFFF"];
-const EMOJI = ["🎉", "🎊", "✨", "🥳", "🎆", "❤️"];
+const EMOJI = ["🎉", "🎊", "✨", "🥳", "🎆", "💚"];
 
 function fireworks(durationMs) {
   if (!celebrationMotionAllowed()) return Promise.resolve();

@@ -32,13 +32,13 @@ PUSH_HOSTS = ("fcm.googleapis.com", ".push.services.mozilla.com", ".notify.windo
 
 # One message per reminder in a row: warm, no numbers, no blame, and the last one says we'll stop.
 MESSAGES = {
-    "he": [("התגעגענו אליכם ❤️", "מזמן לא התראינו. היעד שלכם מחכה, בלי לחץ."),
+    "he": [("התגעגענו אליכם 💚", "מזמן לא התראינו. היעד שלכם מחכה, בלי לחץ."),
            ("צעד קטן גם נחשב ✨", "כשיתאים לכם, אפשר להמשיך לחסוך מאיפה שעצרתם."),
            ("אנחנו כאן כשתרצו", "לא נמשיך להזכיר. היעד שמור לכם לכל זמן שיתאים.")],
-    "ar": [("اشتقنا إليكم ❤️", "لم نلتقِ منذ مدة. هدفكم بانتظاركم، دون أي ضغط."),
+    "ar": [("اشتقنا إليكم 💚", "لم نلتقِ منذ مدة. هدفكم بانتظاركم، دون أي ضغط."),
            ("الخطوة الصغيرة تُحسب أيضًا ✨", "عندما يناسبكم، يمكنكم مواصلة الادخار من حيث توقفتم."),
            ("نحن هنا متى أردتم", "لن نستمر في التذكير. هدفكم محفوظ لكم في أي وقت يناسبكم.")],
-    "en": [("We missed you ❤️", "It's been a while. Your goal is waiting, no pressure."),
+    "en": [("We missed you 💚", "It's been a while. Your goal is waiting, no pressure."),
            ("Small steps count too ✨", "Whenever it suits you, you can carry on saving where you left off."),
            ("We're here when you like", "We won't keep reminding you. Your goal stays saved for whenever it suits you.")],
 }

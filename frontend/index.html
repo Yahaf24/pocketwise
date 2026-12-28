@@ -65,31 +65,6 @@
           <a class="button secondary" href="#budget">לכל התקציב</a>
         </section>
       </div>
-      <section class="card" aria-labelledby="purchase-title">
-        <h2 id="purchase-title">כדאי לי לקנות?</h2>
-        <p class="muted">למשהו שאפשר גם בלעדיו. נבדוק יחד מתי זה מתאים לתקציב.</p>
-        <form id="purchase-form" novalidate>
-          <label for="purchase-name">מה רוצים לקנות?
-            <input id="purchase-name" name="name" maxlength="60" autocomplete="off" placeholder="בושם">
-          </label>
-          <div class="fields">
-            <label for="purchase-category">איזה סוג?
-              <select id="purchase-category" name="category">
-                <option value="perfume">בושם וטיפוח</option>
-                <option value="clothes">בגדים ונעליים</option>
-                <option value="electronics">אלקטרוניקה</option>
-                <option value="other">אחר</option>
-              </select>
-            </label>
-            <label for="purchase-price">כמה זה עולה?
-              <input id="purchase-price" name="price" inputmode="decimal" autocomplete="off" dir="ltr">
-            </label>
-          </div>
-          <span id="purchase-error" class="field-error" role="alert"></span>
-          <button type="submit" class="primary">לבדוק יחד</button>
-        </form>
-        <div id="purchase-result" class="stack-small" aria-live="polite"></div>
-      </section>
     </div>
   </section>
 

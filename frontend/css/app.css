@@ -30,9 +30,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
 input { font: 16px var(--font); color: var(--ink); background: var(--bg);
         border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-height: 44px; }
 input[type="email"], input[type="password"] { direction: ltr; text-align: right; }
-select { font: 16px var(--font); color: var(--ink); background: var(--bg);
-         border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-height: 44px; width: 100%; }
-input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 input[aria-invalid="true"] { border-color: var(--error); }
 .hint { font-weight: 400; font-size: 14px; color: var(--muted); }
 .field-error { font-weight: 400; font-size: 14px; color: var(--error); min-height: 0; }

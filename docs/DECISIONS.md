@@ -92,11 +92,6 @@ sent after 3 days without a visit, at most one in 4 days, between 10:00 and 19:0
 The words invite and never blame or press. The home screen also shows a welcome back card and the progress made toward the goal.
 The server sends them once an hour when `VAPID_PRIVATE_KEY` is set; the key lives only in the host's settings.
 
-## D16 — "Is it worth buying?" (Proposed, needs team confirmation)
-For something the user could do without. From the budget, after the goal or the confirmed plan: fits this month,
-worth waiting a few months, or maybe next month. It suggests and never forbids, and saves nothing.
-There is no price or quality data, so it names no "best shop": it links to Zap and Google Shopping and gives a short quality tip.
-
 ## D11 — Green light and goal celebration (Proposed, needs team confirmation)
 `goal_light(status)` in `display.py` maps the `assess()` status to a light:
 
