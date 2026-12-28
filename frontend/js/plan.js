@@ -10,6 +10,7 @@ import { renderGoalLight } from "./goal-light.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
+import { showWelcome } from "./welcome.js";
 
 const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
@@ -517,6 +518,7 @@ export async function initPlan() {
     store = await getStore(auth);
     setUpSettings(user);
     await load();
+    if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts
     setUpPurchase(() => ({ income: state.income, expenses: state.expenses, plan: state.plan,
       goal: state.goal && goalNow(state.goal, state.contributions),
       savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) }), today);
