@@ -85,6 +85,11 @@ The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amoun
 On the first visit the user picks Hebrew, Arabic (right-to-left) or English (left-to-right); Hebrew stays the default (D10). A button on each page changes it later. The choice is saved in the browser, not in the account.
 The Hebrew text is the key and `frontend/js/ar.js`, `en.js` hold the translations; `tests/js/i18n.test.js` fails if a text is missing. Text typed by the user is not translated. The two demo pages stay in Hebrew.
 
+## D16 — "Is it worth buying?" (Proposed, needs team confirmation)
+The user enters what they want to buy and its price. From income, expenses and saving (the goal's monthly amount,
+or more if they saved more this month) the app says: fits now, maybe next month, in a few months, or check later.
+It shows the numbers, says the decision is the user's, and saves nothing.
+
 ## D11 — Green light and goal celebration (Proposed, needs team confirmation)
 `goal_light(status)` in `display.py` maps the `assess()` status to a light:
 

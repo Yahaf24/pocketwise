@@ -7,7 +7,7 @@ import { EN } from "../../frontend/js/en.js";
 import { t } from "../../frontend/js/i18n.js";
 
 const PAGES = ["index.html", "privacy.html", "auth/account.html", "auth/forgot-password.html", "auth/login.html", "auth/signup.html"];
-const SCRIPTS = ["plan.js", "auth.js", "auth-pages.js", "auth-validation.js", "storage.js", "goal-light.js", "money-rain.js", "party-lights.js"];
+const SCRIPTS = ["plan.js", "auth.js", "auth-pages.js", "auth-validation.js", "storage.js", "goal-light.js", "money-rain.js", "party-lights.js", "purchase.js"];
 const HEBREW = /[א-ת]/;
 const read = (path) => readFileSync(new URL(`../../frontend/${path}`, import.meta.url), "utf8");
 const missing = (texts) => [...new Set(texts)].filter((text) => HEBREW.test(text) && !(Object.hasOwn(EN, text) && Object.hasOwn(AR, text)));
