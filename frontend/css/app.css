@@ -1,16 +1,15 @@
-/* PocketWise shared styles for the app and the account pages. Dark green on cream, with mint for soft areas and progress.
-   Amber means "flexible expense" or an achievement; red is only for errors. */
+/* PocketWise shared styles for the app and the account pages. Indigo is the app's colour; green means "on track"
+   (goal-light.css) and amber means "flexible expense", so they are not used for anything else. */
 :root {
-  --bg: #F6F3EA; --surface: #FFFFFF; --line: #E5E0D1; --ink: #183F35; --muted: #56675F;
-  --accent: #183F35; --accent-soft: #DCEFE4; --hero: #183F35; --error: #B23B31; --error-soft: #FBE5E4;
-  --mint: #91C9AE; --track: #E5E0D1;
-  --amber: #E9B45C; --amber-soft: #FFF1D6; --amber-ink: #6B4700;
+  --bg: #F5F6FC; --surface: #FFFFFF; --line: #DDDFF0; --ink: #1E1B4B; --muted: #565B7A;
+  --accent: #4338CA; --accent-soft: #E9E8FD; --hero: #4338CA; --error: #9B2C2C; --error-soft: #FBEAEA;
+  --amber: #F2B84B; --amber-soft: #FFF1D6; --amber-ink: #6B4700;
   --font: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0F211C; --surface: #173029; --line: #2E4C42; --ink: #F1EFE6; --muted: #B3C6BD;
-          --accent: #9BD5BB; --accent-soft: #23463B; --hero: #1F4C40; --error: #FFB4AC; --error-soft: #43241F;
-          --mint: #7FC4A6; --track: #2E4C42; --amber-soft: #4A3510; --amber-ink: #FFDC9A; color-scheme: dark; }
+  :root { --bg: #12122B; --surface: #1C1C3D; --line: #3A3A68; --ink: #EEF0FF; --muted: #B6B9DA;
+          --accent: #A5B4FC; --accent-soft: #2A2A57; --hero: #3730A3; --error: #FFB4B4; --error-soft: #3A2030;
+          --amber-soft: #4A3510; --amber-ink: #FFDC9A; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* .card sets display:flex, which would otherwise show hidden cards */
@@ -54,6 +53,6 @@ a { color: var(--accent); font-weight: 700; }
 .lang-dialog { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink);
                width: min(360px, calc(100vw - 32px)); padding: 24px; text-align: center; }
 .lang-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
-.lang-dialog::backdrop { background: rgb(12 32 27 / .6); }
+.lang-dialog::backdrop { background: rgb(18 18 43 / .6); }
 .lang-dialog h2 span { display: block; }
 html[dir="ltr"] input[type="email"], html[dir="ltr"] input[type="password"], html[dir="ltr"] input[dir="ltr"] { text-align: left; }

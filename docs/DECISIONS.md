@@ -85,13 +85,6 @@ The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amoun
 On the first visit the user picks Hebrew, Arabic (right-to-left) or English (left-to-right); Hebrew stays the default (D10). A button on each page changes it later. The choice is saved in the browser, not in the account.
 The Hebrew text is the key and `frontend/js/ar.js`, `en.js` hold the translations; `tests/js/i18n.test.js` fails if a text is missing. Text typed by the user is not translated. The two demo pages stay in Hebrew.
 
-## D15 — Green palette and gentle reminders (Proposed, needs team confirmation)
-Dark green, cream and mint replace the indigo colours.
-Reminders change the V1 "no push notifications" rule (CLAUDE.md rule 8): they are off until the user turns them on (accounts only),
-sent after 3 days without a visit, at most one in 4 days, between 10:00 and 19:00 Israel time, and stop after 3 with no visit.
-The words invite and never blame or press. The home screen also shows a welcome back card and the progress made toward the goal.
-The server sends them once an hour when `VAPID_PRIVATE_KEY` is set; the key lives only in the host's settings.
-
 ## D11 — Green light and goal celebration (Proposed, needs team confirmation)
 `goal_light(status)` in `display.py` maps the `assess()` status to a light:
 

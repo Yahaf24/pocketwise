@@ -4,10 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="מתכנן תקציב ויעד חיסכון לסטודנטים">
-<meta name="theme-color" content="#183F35">
 <title>PocketWise</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="icon" href="img/logo.svg">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/goal-light.css">
@@ -36,7 +33,6 @@
       <div class="buttons"><button id="copy-yes" type="button" class="primary">כן, להעתיק</button>
         <button id="copy-no" type="button" class="secondary">לא עכשיו</button></div>
     </div>
-    <div id="nudges" class="stack-small"></div>
     <div id="welcome" class="card" hidden>
       <h2>כמה נשאר לי, ומתי אגיע ליעד?</h2>
       <p>מתכנן תקציב ויעד חיסכון לסטודנטים. שלושה צעדים קצרים:</p>
@@ -156,12 +152,6 @@
         <h2>נתונים בדפדפן הזה</h2>
         <p>התקציב ששמרתם כאורח נמצא בדפדפן הזה, וכל מי שמשתמש בו יכול לראות אותו.</p>
         <button id="clear-browser" type="button" class="secondary">מחיקה מהדפדפן הזה</button>
-      </section>
-      <section id="reminders" class="card" hidden>
-        <h2>תזכורות עדינות</h2>
-        <p class="muted">אם לא תיכנסו כמה ימים, נשלח הזמנה קטנה לחזור. לכל היותר שלוש, ואפשר לכבות בכל רגע.</p>
-        <p id="reminders-state" role="status"></p>
-        <button id="reminders-toggle" type="button" class="secondary"></button>
       </section>
       <section class="card">
         <h2>חגיגה כשמגיעים ליעד</h2>
