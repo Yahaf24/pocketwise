@@ -1,6 +1,7 @@
 // Page logic for frontend/auth/*.html. Each page calls one init function.
 // Messages are shown in #status (role="status", read out by screen readers); field errors under each field.
 
+import { t } from "./i18n.js";
 import { getAuth } from "./auth.js";
 import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername } from "./auth-validation.js";
 import { getStore } from "./storage.js";
@@ -37,7 +38,7 @@ async function busy(form, fn) {
 /** The auth object, or null with an explanation on the page and the form switched off. */
 // `injected` lets tests pass a fake auth object; normal pages pass nothing.
 async function authOrGuest(form, injected) {
-  let reason = "באתר הזה אין חשבונות. אפשר להמשיך להשתמש ב-PocketWise כאורח, והנתונים יישמרו בדפדפן הזה.";
+  let reason = t("באתר הזה אין חשבונות. אפשר להמשיך להשתמש ב-PocketWise כאורח, והנתונים יישמרו בדפדפן הזה.");
   try {
     const auth = injected ?? await getAuth();
     if (auth) return { auth, user: await auth.getUser() };
@@ -77,7 +78,7 @@ export async function initLogin(injected) {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const { email, password } = form.elements;
-    if (!validate([[email, checkEmail(email.value)], [password, password.value ? "" : "צריך למלא סיסמה."]])) return;
+    if (!validate([[email, checkEmail(email.value)], [password, password.value ? "" : t("צריך למלא סיסמה.")]])) return;
     busy(form, async () => {
       const r = await auth.signIn({ email: email.value, password: password.value });
       if (!r.ok) { password.value = ""; return say(r.message, "error"); }
@@ -106,33 +107,33 @@ export async function initAccount(injected) {
   passwordForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const { current, newPassword, newPassword2 } = passwordForm.elements;
-    if (!validate([[current, current.value ? "" : "צריך למלא סיסמה."], [newPassword, checkPassword(newPassword.value)],
+    if (!validate([[current, current.value ? "" : t("צריך למלא סיסמה.")], [newPassword, checkPassword(newPassword.value)],
       [newPassword2, checkPasswordsMatch(newPassword.value, newPassword2.value)]])) return;
     busy(passwordForm, async () => {
       const r = await auth.changePassword({ password: current.value, newPassword: newPassword.value });
       if (!r.ok) { current.value = ""; return say(r.message, "error"); }
       passwordForm.reset();
-      say("הסיסמה עודכנה. מכשירים אחרים התנתקו.");
+      say(t("הסיסמה עודכנה. מכשירים אחרים התנתקו."));
     });
   });
   const form = $("delete-form");
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const { password } = form.elements;
-    if (!validate([[password, password.value ? "" : "צריך למלא סיסמה."]])) return;
+    if (!validate([[password, password.value ? "" : t("צריך למלא סיסמה.")]])) return;
     busy(form, async () => {
       const r = await auth.deleteAccount(password.value);
       password.value = "";
       if (!r.ok) return say(r.message, "error");
       $("member").hidden = true;
       $("guest").hidden = false;
-      say("החשבון נמחק, יחד עם כל הנתונים שנשמרו בו.");
+      say(t("החשבון נמחק, יחד עם כל הנתונים שנשמרו בו."));
     });
   });
   try {
     const store = await getStore(auth);
     const [income, expenses] = await Promise.all([store.getIncome(), store.listExpenses()]);
-    $("summary").textContent = `הוצאות שמורות בחשבון: ${expenses.length}. ` + (income ? "ההכנסה החודשית שמורה." : "עוד לא הוזנה הכנסה חודשית.");
+    $("summary").textContent = t("הוצאות שמורות בחשבון: {n}. ", { n: expenses.length }) + (income ? t("ההכנסה החודשית שמורה.") : t("עוד לא הוזנה הכנסה חודשית."));
   } catch (e) {
     say(e.message, "error");
   }
