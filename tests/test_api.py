@@ -337,7 +337,7 @@ def test_behind_the_host_the_attempt_limit_follows_the_visitors_real_address(db_
 def test_an_expense_can_be_edited_and_keeps_its_place(rahaf):
     first = rahaf.post("/api/expenses", json=RENT).json["expense"]
     second = rahaf.post("/api/expenses", json={**RENT, "name": "קפה"}).json["expense"]
-    changed = {"name": "שכירות", "amount": 230050, "kind": "flexible"}
+    changed = {"name": "שכירות", "amount": 230050, "kind": "flexible", "category": "fun"}
     r = rahaf.put(f"/api/expenses/{first['id']}", json=changed)
     assert (r.status_code, r.json) == (200, {"expense": {"id": first["id"], **changed}})
     assert rahaf.get("/api/expenses").json["expenses"] == [{"id": first["id"], **changed}, second]
