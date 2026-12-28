@@ -72,6 +72,14 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; }
 dt { color: var(--muted); }
 dd { margin: 0; font-weight: 700; }
+.meter-percent { font-size: 34px; font-weight: 800; color: #1E9E75; line-height: 1.1; }
+.progress.meter-bar span { background: #1E9E75; }
+.meter-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; }
+.meter-stats div { display: flex; flex-direction: column; }
+.meter-stats span { font-size: 14px; }
+.meter-stats strong { font-size: 20px; }
+.meter-stats .saved strong { color: #1E9E75; }
+.meter-pace { border-top: 1px solid var(--line); padding-top: 10px; justify-content: flex-start; gap: 10px 40px; }
 .progress { height: 14px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 .alternative h3 { margin: 0; font-size: 17px; }

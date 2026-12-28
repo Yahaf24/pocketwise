@@ -318,4 +318,11 @@ export const EN = {
   "כדי לראות את התרשים, הוסיפו את ההכנסה החודשית.": "To see the chart, add your monthly income.",
   "הכנסות": "Income",
   "ההוצאות והחיסכון ליעד גבוהים מההכנסה ב-": "Expenses and saving are higher than your income by ",
+  "התקדמות ליעד": "Progress to the goal",
+  "נחסך עד כה": "Saved so far",
+  "נותר לחסוך": "Left to save",
+  "יעד כולל": "Total goal",
+  "חיסכון חודשי": "Monthly saving",
+  "עוד לא נקבע": "Not set yet",
+  "זמן משוער": "Estimated time",
 };

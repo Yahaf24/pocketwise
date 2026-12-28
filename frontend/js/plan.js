@@ -6,6 +6,7 @@ import { lang, locale, t } from "./i18n.js";
 import { getAuth } from "./auth.js";
 import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
+import { goalMeter } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
 import { renderMonthDonut } from "./month-donut.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
@@ -253,15 +254,17 @@ function goalProgress(a, goal) {
 }
 
 function renderAnswer(a, goal, onPlan, planFits) {
-  const lines = goalProgress(a, goal);
+  const lines = [el("p", "", el("strong", "", goal.name), ": ", money(a.target), t(" עד {date}", { date: showDate(goal.deadline) })),
+    ...goalMeter(a, onPlan ? state.plan.monthly : null)];
   if (a.status === ALREADY_ACHIEVED) {
     lines.push(el("p", "", t("כל הסכום כבר נחסך. כל הכבוד!")));
   } else if (onPlan) {
-    lines.push(planLine(state.plan, goal), el("p", "", t("אתם בקצב של התוכנית שאישרתם.")));
+    lines.push(el("p", "", t("אתם בקצב של התוכנית שאישרתם.")));
   } else if (a.status === NEEDS_UPDATED_INFO) {
     lines.push(el("p", "", t("נשאר פחות מחודש עד התאריך, ולכן אי אפשר לחשב חיסכון חודשי. אפשר לבחור תאריך של לפחות חודש מהיום.")));
   } else {
-    lines.push(el("p", "", t("צריך לחסוך "), el("strong", "", money(a.required_monthly)), t(" בכל חודש, במשך {months}.", { months: months(a.months) })));
+    // when it fits, the meter already shows the monthly amount and the time
+    if (a.status !== FEASIBLE) lines.push(el("p", "", t("צריך לחסוך "), el("strong", "", money(a.required_monthly)), t(" בכל חודש, במשך {months}.", { months: months(a.months) })));
     if (a.status === FEASIBLE) lines.push(el("p", "", t("זה מתאים לתקציב שלכם, ויישארו עוד "), el("strong", "", money(a.monthly_remainder)), t(" בחודש.")));
     else if (a.balance > 0) lines.push(el("p", "", t("כרגע פנויים "), el("strong", "", money(a.balance)), t(" בחודש. בואו נראה מה אפשר להתאים.")));
     else if (a.balance === 0) lines.push(el("p", "", t("כרגע ההוצאות שוות להכנסה, אז לא נשאר סכום פנוי לחיסכון.")));
