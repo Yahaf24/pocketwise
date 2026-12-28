@@ -35,7 +35,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -208,7 +208,7 @@ def test_data_is_saved_and_comes_back_in_another_browser(rahaf, new_browser):
     other = new_browser()
     login(other, RAHAF)
     assert other.get("/api/income").json == {"income": 430000}
-    assert other.get("/api/expenses").json == {"expenses": [{"id": added.json["expense"]["id"], **RENT}]}
+    assert other.get("/api/expenses").json == {"expenses": [{"id": added.json["expense"]["id"], **RENT, "category": "other"}]}
     assert other.get("/api/goal").json == {"goal": GOAL}, "one goal per user: the second replaced the first"
 
 
@@ -575,3 +575,13 @@ def test_copying_brings_the_plan_and_rejections_too(rahaf):
     assert rahaf.get("/api/plan").json == CONFIRMED
     assert rahaf.get("/api/rejections").json == {"rejections": extra["rejections"]}
     assert rahaf.get("/api/goal").json == {"goal": GOAL}, "copying a plan doesn't change the goal"
+
+
+def test_category_and_budget_are_saved_and_a_zero_removes_the_budget(rahaf):
+    rahaf.post("/api/expenses", json={**RENT, "category": "food"})
+    assert rahaf.get("/api/expenses").json["expenses"][0]["category"] == "food"
+    assert rahaf.put("/api/category-budgets/food", json={"amount": 120000}).status_code == 200
+    assert rahaf.get("/api/category-budgets").json == {"budgets": {"food": 120000}}
+    assert rahaf.put("/api/category-budgets/food", json={"amount": 0}).status_code == 200
+    assert rahaf.get("/api/category-budgets").json == {"budgets": {}}
+    assert rahaf.put("/api/category-budgets/cars", json={"amount": 100}).status_code == 400

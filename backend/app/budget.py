@@ -13,6 +13,7 @@ from .accounts import require_user
 
 bp = Blueprint("budget", __name__, url_prefix="/api")
 SUGGESTIONS = ("alt_a", "alt_b", "alt_c")
+CATEGORIES = ("food", "transport", "clothes", "fun", "subscriptions", "other")
 
 
 def _agorot(body: dict, field: str, minimum: int = 0) -> int:
@@ -29,11 +30,17 @@ def _name(body: dict) -> str:
     return name
 
 
-def _expense(body: dict) -> tuple[str, int, str]:
+def _category(value) -> str:
+    if value not in CATEGORIES:
+        raise ValidationError("category", ", ".join(CATEGORIES))
+    return value
+
+
+def _expense(body: dict) -> tuple[str, int, str, str]:
     name, amount, kind = _name(body), _agorot(body, "amount"), body.get("kind")
     if kind not in KINDS:
         raise ValidationError("kind", "essential or flexible")
-    return name, amount, kind
+    return name, amount, kind, _category(body.get("category", "other"))
 
 
 def _goal(body: dict) -> dict:
@@ -132,7 +139,7 @@ def set_income():
 @bp.get("/expenses")
 def list_expenses():
     with connect() as conn:
-        rows = conn.execute("select id, name, amount_agorot as amount, kind from expenses where user_id = %s"
+        rows = conn.execute("select id, name, amount_agorot as amount, kind, category from expenses where user_id = %s"
                             " order by created_at, id", (require_user(conn)["id"],)).fetchall()
     return jsonify(expenses=rows)
 
@@ -141,8 +148,8 @@ def list_expenses():
 def add_expense():
     with connect() as conn:
         user = require_user(conn)
-        row = conn.execute("insert into expenses (user_id, name, amount_agorot, kind) values (%s, %s, %s, %s)"
-                           " returning id, name, amount_agorot as amount, kind",
+        row = conn.execute("insert into expenses (user_id, name, amount_agorot, kind, category) values (%s, %s, %s, %s, %s)"
+                           " returning id, name, amount_agorot as amount, kind, category",
                            (user["id"], *_expense(json_body()))).fetchone()
     return jsonify(expense=row), 201
 
@@ -151,8 +158,8 @@ def add_expense():
 def update_expense(expense_id: UUID):
     with connect() as conn:
         user = require_user(conn)
-        row = conn.execute("update expenses set name = %s, amount_agorot = %s, kind = %s where id = %s and user_id = %s"
-                           " returning id, name, amount_agorot as amount, kind",
+        row = conn.execute("update expenses set name = %s, amount_agorot = %s, kind = %s, category = %s where id = %s and user_id = %s"
+                           " returning id, name, amount_agorot as amount, kind, category",
                            (*_expense(json_body()), expense_id, user["id"])).fetchone()
     if not row:
         raise ApiError(404, "not_found")
@@ -166,6 +173,32 @@ def remove_expense(expense_id: UUID):
                                (expense_id, require_user(conn)["id"])).rowcount
     if not removed:
         raise ApiError(404, "not_found")
+    return jsonify(ok=True)
+
+
+@bp.get("/category-budgets")
+def list_category_budgets():
+    with connect() as conn:
+        rows = conn.execute("select category, amount_agorot from category_budgets where user_id = %s",
+                            (require_user(conn)["id"],)).fetchall()
+    return jsonify(budgets={row["category"]: row["amount_agorot"] for row in rows})
+
+
+def _save_category_budget(conn, user: dict, category: str, amount: int) -> None:
+    """0 means no budget for this category."""
+    if not amount:
+        conn.execute("delete from category_budgets where user_id = %s and category = %s", (user["id"], category))
+        return
+    conn.execute("insert into category_budgets (user_id, category, amount_agorot) values (%s, %s, %s)"
+                 " on conflict (user_id, category) do update set amount_agorot = excluded.amount_agorot",
+                 (user["id"], category, amount))
+
+
+@bp.put("/category-budgets/<category>")
+def set_category_budget(category: str):
+    with connect() as conn:
+        user = require_user(conn)
+        _save_category_budget(conn, user, _category(category), _agorot(json_body(), "amount"))
     return jsonify(ok=True)
 
 
@@ -287,6 +320,10 @@ def import_budget():
         contributions = [_contribution(c) for c in _list(body, "contributions")]
         plan = None if plan is None else _plan(plan)
         rejections = [_rejection(r.get("type"), r.get("fingerprint")) for r in _list(body, "rejections")]
+        budgets = body.get("categoryBudgets", {})
+        if not isinstance(budgets, dict):
+            raise ValidationError("categoryBudgets", "an object is required")
+        budgets = [(_category(category), _agorot(budgets, category)) for category in budgets]
         if goal is None and (contributions or plan or rejections):
             raise ValidationError("goal", "savings and plans need a goal")
         conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two copies at once wait in line
@@ -298,12 +335,15 @@ def import_budget():
             raise ApiError(409, "account_not_empty")
         _save_income(conn, user, income)
         if expenses:
-            names, amounts, kinds = map(list, zip(*expenses))
+            names, amounts, kinds, categories = map(list, zip(*expenses))
             # The list is shown by created_at, so each row is a microsecond later than the one before it.
-            conn.execute("insert into expenses (user_id, name, amount_agorot, kind, created_at)"
-                         " select %s, name, amount, kind, now() + place * interval '1 microsecond'"
-                         " from unnest(%s::text[], %s::bigint[], %s::text[]) with ordinality as e(name, amount, kind, place)",
-                         (user["id"], names, amounts, kinds))
+            conn.execute("insert into expenses (user_id, name, amount_agorot, kind, category, created_at)"
+                         " select %s, name, amount, kind, category, now() + place * interval '1 microsecond'"
+                         " from unnest(%s::text[], %s::bigint[], %s::text[], %s::text[])"
+                         " with ordinality as e(name, amount, kind, category, place)",
+                         (user["id"], names, amounts, kinds, categories))
+        for category, amount in budgets:
+            _save_category_budget(conn, user, category, amount)
         if goal:
             _save_goal(conn, user, goal)
         if contributions:

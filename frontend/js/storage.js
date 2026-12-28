@@ -11,6 +11,7 @@ import { addContribution } from "./engine.js";
 const GUEST_KEY = "pocketwise.guest.v1";
 const MAX_AGOROT = 1_000_000_000; // ₪10,000,000 (D2)
 const KINDS = ["essential", "flexible"];
+const CATEGORIES = ["food", "transport", "clothes", "fun", "subscriptions", "other"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EXPENSE_GONE = t("ההוצאה כבר לא קיימת. רעננו את הדף.");
 
@@ -18,12 +19,16 @@ function checkAgorot(value, { min = 0 } = {}) {
   if (!Number.isSafeInteger(value) || value < min || value > MAX_AGOROT)
     throw new RangeError("amount must be whole agorot between 0 and 1,000,000,000");
 }
-function checkExpense({ name, amount, kind }) {
+function checkCategory(category) {
+  if (!CATEGORIES.includes(category)) throw new RangeError("unknown expense category");
+  return category;
+}
+function checkExpense({ name, amount, kind, category = "other" }) {
   const n = String(name ?? "").trim();
   if (!n || n.length > 60) throw new RangeError("expense name must be 1–60 characters");
   checkAgorot(amount);
   if (!KINDS.includes(kind)) throw new RangeError("kind must be essential or flexible");
-  return { name: n, amount, kind };
+  return { name: n, amount, kind, category: checkCategory(category) };
 }
 function checkGoal({ name, target, initialSaved = 0, deadline }) {
   const n = String(name ?? "").trim();
@@ -59,7 +64,7 @@ export const hasBudget = ({ income, expenses, goal }) => Boolean(income || expen
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage) {
-  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [] });
+  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {} });
   const read = () => {
     try {
       const data = JSON.parse(storage.getItem(GUEST_KEY));
@@ -87,6 +92,13 @@ export function createGuestStore(storage = globalThis.localStorage) {
       return d.expenses[i];
     },
     async removeExpense(id) { const d = read(); d.expenses = d.expenses.filter((e) => e.id !== id); write(d); },
+    async getCategoryBudgets() { return read().categoryBudgets; },
+    async setCategoryBudget(category, agorot) {
+      checkCategory(category); checkAgorot(agorot);
+      const d = read();
+      if (agorot) d.categoryBudgets[category] = agorot; else delete d.categoryBudgets[category];
+      write(d);
+    },
     async getGoal() { return read().goal; },
     async setGoal(goal) { const d = read(); d.goal = checkGoal(goal); write(d); },
     async listContributions() { return read().contributions; },
@@ -137,6 +149,11 @@ export function createAccountStore(api) {
       return (await send("PUT", `expenses/${encodeURIComponent(id)}`, checkExpense(expense))).expense;
     },
     async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
+    async getCategoryBudgets() { return (await send("GET", "category-budgets")).budgets; },
+    async setCategoryBudget(category, agorot) {
+      checkAgorot(agorot);
+      await send("PUT", `category-budgets/${checkCategory(category)}`, { amount: agorot });
+    },
     async getGoal() { return (await send("GET", "goal")).goal; },
     async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },
     async listContributions() { return (await send("GET", "contributions")).contributions; },
@@ -148,10 +165,10 @@ export function createAccountStore(api) {
     async listRejections() { return (await send("GET", "rejections")).rejections; },
     async rejectSuggestion({ type, fingerprint }) { await send("PUT", `rejections/${type}`, { fingerprint }); },
     /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
-    async importBudget({ income, expenses, goal, contributions, plan, rejections }) {
+    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {} }) {
       checkAgorot(income);
       await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
-        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections });
+        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets });
     },
   };
 }

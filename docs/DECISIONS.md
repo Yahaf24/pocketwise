@@ -145,3 +145,7 @@ The home page shows where the monthly income goes: expenses, saving for the goal
 ## D18 (Proposed): progress meter on the goal screen
 
 The goal screen shows the percent saved, saved, left, total, the monthly saving (the confirmed plan, or the needed amount when it fits the budget) and the time left at that pace. With no monthly amount, no time is estimated. The status and the celebration stay with the goal light.
+
+## D19 (Proposed): expense categories and planned budget
+
+Each expense has a category (food, transport, clothes, going out, subscriptions, other) and each category may have a planned monthly budget. The budget screen compares them: orange from 90% of the budget, red above it, and no warning without a budget. Actual means the monthly expenses already entered; there are no dated purchases. Database: 005_categories.sql, run before deploying.

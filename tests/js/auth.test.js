@@ -197,14 +197,14 @@ test("an expense can be edited, as a guest and in an account", async () => {
   const rent = await guest.addExpense({ name: "Rent", amount: 220000, kind: "essential" });
   const coffee = await guest.addExpense({ name: "Coffee", amount: 5000, kind: "flexible" });
   await guest.updateExpense(rent.id, { name: "New rent", amount: 230000, kind: "essential" });
-  assert.deepEqual(await guest.listExpenses(), [{ id: rent.id, name: "New rent", amount: 230000, kind: "essential" }, coffee]);
+  assert.deepEqual(await guest.listExpenses(), [{ id: rent.id, name: "New rent", amount: 230000, kind: "essential", category: "other" }, coffee]);
   await assert.rejects(guest.updateExpense(rent.id, { name: "Rent", amount: 1.5, kind: "essential" }), RangeError);
   await assert.rejects(guest.updateExpense("missing", { name: "Rent", amount: 1, kind: "essential" }));
 
   const calls = [];
   const account = createAccountStore(async (...call) => { calls.push(call); return { status: 200, data: { expense: {} } }; });
   await account.updateExpense("e1", { name: " Tea ", amount: 700, kind: "flexible" });
-  assert.deepEqual(calls, [["PUT", "expenses/e1", { name: "Tea", amount: 700, kind: "flexible" }]]);
+  assert.deepEqual(calls, [["PUT", "expenses/e1", { name: "Tea", amount: 700, kind: "flexible", category: "other" }]]);
   const gone = createAccountStore(async () => ({ status: 404, data: { error: "not_found" } }));
   await assert.rejects(gone.updateExpense("e1", { name: "Tea", amount: 700, kind: "flexible" }), /ההוצאה כבר לא קיימת/);
 });
@@ -227,8 +227,8 @@ test("a guest budget is copied to the account without ids, and stays in the brow
   await guest.setGoal({ name: "Laptop", target: 600000, deadline: "2027-06-20" });
   const api = fakeApi({ "POST import": [201, { ok: true }] });
   await createAccountStore(api).importBudget(await guest.exportAll());
-  assert.deepEqual(api.calls, [["POST", "import", { income: 0, expenses: [{ name: "Rent", amount: 220000, kind: "essential" }],
-    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" }, contributions: [], plan: null, rejections: [] }]]);
+  assert.deepEqual(api.calls, [["POST", "import", { income: 0, expenses: [{ name: "Rent", amount: 220000, kind: "essential", category: "other" }],
+    goal: { name: "Laptop", target: 600000, initialSaved: 0, deadline: "2027-06-20" }, contributions: [], plan: null, rejections: [], categoryBudgets: {} }]]);
   assert.equal(hasBudget(await guest.exportAll()), true);
   const full = createAccountStore(fakeApi({ "POST import": [409, { error: "account_not_empty" }] }));
   await assert.rejects(full.importBudget(await guest.exportAll()), /כבר יש נתונים/);
