@@ -36,6 +36,9 @@ const NO_COST = [
   ["🌅", t("שקיעה עם חברים")], ["📵", t("שעה של שקט בלי טלפון")], ["🎧", t("פלייליסט אהוב וריקוד")], ["😴", t("שנת צהריים בלי אשמה")],
 ].map(([picture, name]) => [picture, name, FREE, 0, 0]);
 
+/** A present that costs nothing: there is no payment to ask about. */
+export const isFree = (name) => NO_COST.some(([, free]) => free === name);
+
 /** The ideas that fit: those whose lowest price is within the limit, or the free ones. */
 export function giftsFor(limit) {
   const fit = PAID.filter(([, , , from]) => from * 100 <= limit);
@@ -124,8 +127,21 @@ export function setUpGift({ boxes, dialog, record, today }) {
     );
   }
 
+  /** Nothing to pay, so nothing to record: just remember the choice. */
+  function enjoy(name) {
+    remember({ enjoyed: name });
+    dialog.close();
+  }
+
   function drawPayment() {
     const { name } = choice();
+    if (isFree(name)) {
+      dialog.replaceChildren(el("div", "gift-head", el("span", "gift-big", "🎉"), el("h2", "", t("בחרתם: {name}", { name }))),
+        el("p", "", t("תיהנו! זה לא עולה כלום, אז אין מה לתעד.")),
+        el("div", "buttons", button("primary", t("מעולה, תודה"), () => enjoy(name)),
+          button("secondary", t("לבחור מתנה אחרת"), () => { remember({}); drawIdeas(); })));
+      return;
+    }
     const id = crypto.randomUUID(); // made once, so a double click is recorded once
     const input = el("input", "");
     input.inputMode = "decimal";
@@ -143,15 +159,16 @@ export function setUpGift({ boxes, dialog, record, today }) {
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const amount = parseAmount(input.value);
-      error.textContent = amount ? "" : t("צריך למלא סכום, למשל 1200 או 49.90.");
-      if (!amount) return input.focus();
+      error.textContent = amount === null ? t("צריך למלא סכום, למשל 1200 או 49.90.") : "";
+      if (amount === null) return input.focus();
+      if (amount === 0) return enjoy(name); // it cost nothing after all
       if (await record({ id, name, amount, date: today() }, save)) {
         remember({ recorded: true });
         dialog.close();
       }
     });
     dialog.replaceChildren(el("div", "gift-head", el("span", "gift-big", "🎉"), el("h2", "", t("בחרתם: {name}", { name }))),
-      el("p", "", t("תיהנו! שום כסף לא יורד עד שתכתבו כמה שילמתם.")), form);
+      el("p", "", t("תיהנו! שום כסף לא יורד עד שתכתבו כמה שילמתם. אם זה לא עלה כלום, כתבו 0.")), form);
   }
 
   function drawCards() {
@@ -159,13 +176,16 @@ export function setUpGift({ boxes, dialog, record, today }) {
     for (const box of boxes) {
       box.hidden = !state.achieved;
       if (!state.achieved) continue;
+      const done = saved.recorded || saved.declined || saved.enjoyed;
       const text = saved.recorded ? t("המתנה תועדה. מגיע לכם! ❤️")
+        : saved.enjoyed ? t("בחרתם: {name}. תיהנו! ❤️", { name: saved.enjoyed })
         : saved.declined ? t("בחרתם להמשיך לחסוך. כל הכבוד על ההתמדה!")
         : saved.name ? t("בחרתם: {name}", { name: saved.name })
         : t("מה דעתך להעניק לעצמך מתנה קטנה?");
-      const action = saved.name ? t("לתעד כמה שילמתי") : saved.recorded || saved.declined ? t("לראות הצעות שוב") : t("לבחור מתנה");
+      const action = saved.name ? (isFree(saved.name) ? t("לראות את הבחירה") : t("לתעד כמה שילמתי"))
+        : done ? t("לראות הצעות שוב") : t("לבחור מתנה");
       box.replaceChildren(el("h2", "", t("מגיע לך להתפנק! 🎁")), el("p", "", text),
-        button("primary", action, () => { if (saved.recorded || saved.declined) writeChoice({}); open(); drawCards(); }));
+        button("primary", action, () => { if (done) writeChoice({}); open(); drawCards(); }));
     }
   }
 

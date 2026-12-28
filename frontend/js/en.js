@@ -400,7 +400,6 @@ export const EN = {
   "עוד לא קניתי": "I haven't bought it yet",
   "לבחור מתנה אחרת": "Choose another present",
   "בחרתם: {name}": "You chose: {name}",
-  "תיהנו! שום כסף לא יורד עד שתכתבו כמה שילמתם.": "Enjoy! Nothing is taken off until you write what you paid.",
   "המתנה תועדה. מגיע לכם! ❤️": "Present recorded. You earned it! ❤️",
   "בחרתם להמשיך לחסוך. כל הכבוד על ההתמדה!": "You chose to keep saving. Great persistence!",
   "מה דעתך להעניק לעצמך מתנה קטנה?": "How about a small present for yourself?",
@@ -411,4 +410,9 @@ export const EN = {
   "הוצאות חד-פעמיות": "One-time expenses",
   "הסרת ההוצאה {name}": "Remove the expense {name}",
   "להסיר את ההוצאה?": "Remove this expense?",
+  "תיהנו! שום כסף לא יורד עד שתכתבו כמה שילמתם. אם זה לא עלה כלום, כתבו 0.": "Enjoy! Nothing is taken off until you write what you paid. If it cost nothing, write 0.",
+  "תיהנו! זה לא עולה כלום, אז אין מה לתעד.": "Enjoy! It costs nothing, so there's nothing to record.",
+  "מעולה, תודה": "Great, thanks",
+  "בחרתם: {name}. תיהנו! ❤️": "You chose: {name}. Enjoy! ❤️",
+  "לראות את הבחירה": "See my choice",
 };
