@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/goal-light.css">
 <link rel="stylesheet" href="css/plan.css">
 <link rel="stylesheet" href="css/category-chart.css">
+<link rel="stylesheet" href="css/gift.css">
 </head>
 <body class="app">
 <header class="top">
@@ -50,6 +51,7 @@
         <h2 id="donut-title">סקירה חודשית</h2>
         <div id="month-donut" class="stack-small"></div>
       </section>
+      <section id="home-gift" class="card" hidden></section>
       <div class="columns">
         <section class="card" aria-labelledby="home-goal-title">
           <h2 id="home-goal-title">היעד שלי</h2>
@@ -116,6 +118,10 @@
         <ul id="expenses" class="expenses"></ul>
         <button id="add-expense" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת הוצאה</button>
       </section>
+      <section id="one-time" class="card" aria-labelledby="one-time-title" hidden>
+        <h2 id="one-time-title">הוצאות חד-פעמיות</h2>
+        <ul id="one-time-list" class="expenses"></ul>
+      </section>
       </div>
     </div>
   </section>
@@ -129,6 +135,7 @@
           <div id="goal-light" hidden></div>
           <div id="answer" class="stack-small" aria-live="polite"></div>
         </section>
+        <section id="gift" class="card" hidden></section>
         <section id="my-plan" class="card" aria-labelledby="my-plan-title" hidden>
           <h2 id="my-plan-title">התוכנית שלי</h2>
           <div id="my-plan-text" class="stack-small"></div>
@@ -252,6 +259,8 @@
       <button id="cuts-cancel" type="button" class="secondary">לא עכשיו</button></div>
   </form>
 </dialog>
+
+<dialog id="gift-dialog"></dialog>
 
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title"></h2>
