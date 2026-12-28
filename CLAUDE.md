@@ -36,7 +36,6 @@ frontend/css/goal-light.css  styles for the goal light and the celebration banne
 frontend/js/motion-settings.js  one "celebration animations" on/off for all effects, saved in localStorage
                              (celebrationsEnabled, setCelebrationsEnabled; effects check celebrationMotionAllowed())
 frontend/privacy.html        what is stored and where (Hebrew); keep it true when storage or hosting changes
-frontend/js/i18n.js, ar.js, en.js   Hebrew / Arabic / English (D14): wrap new UI text in t() and add it to ar.js and en.js
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
 Dockerfile                   how the host (Railway) installs and starts the server; built and started by GitHub's tests
 backend/app/                 Flask server: accounts.py (sign-up, login, sessions, change password, delete account),
@@ -68,7 +67,7 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 5. A rejected suggestion is not shown again unless the financial assumptions change (fingerprint) or the user asks to compare again.
 6. One active savings goal only (V1).
 7. One month-counting rule everywhere: `planning_months()` in `months.py`. Never count months another way on any screen.
-8. Out of V1 scope — do not build: bank integration, multiple goals, email notifications, push notifications other than the opt-in reminders of D15, payments, investment advice, cost splitting with roommates, currency conversion / exchange rates. (Choosing the ₪ or $ display symbol is allowed — display only, see D9. Optional accounts are allowed — D13; guest mode must keep working, and every server query must be limited to the logged-in user.)
+8. Out of V1 scope — do not build: bank integration, multiple goals, push/email notifications, payments, investment advice, cost splitting with roommates, currency conversion / exchange rates. (Choosing the ₪ or $ display symbol is allowed — display only, see D9. Optional accounts are allowed — D13; guest mode must keep working, and every server query must be limited to the logged-in user.)
 9. Tone in all UI text: supportive, nonjudgmental, no financial shaming.
 10. Do not invent user research, testimonials, metrics, or claim a feature works unless it is implemented and tested.
 

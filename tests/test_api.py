@@ -35,7 +35,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "004_reminders.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -575,48 +575,3 @@ def test_copying_brings_the_plan_and_rejections_too(rahaf):
     assert rahaf.get("/api/plan").json == CONFIRMED
     assert rahaf.get("/api/rejections").json == {"rejections": extra["rejections"]}
     assert rahaf.get("/api/goal").json == {"goal": GOAL}, "copying a plan doesn't change the goal"
-
-
-# ---------- gentle reminders (D15) ----------
-SUBSCRIPTION = {"endpoint": "https://fcm.googleapis.com/fcm/send/device-1", "keys": {"p256dh": "BKey_1", "auth": "Auth-1"}, "lang": "he"}
-
-
-def test_reminders_need_login_and_a_browser_push_service(new_browser):
-    browser = new_browser()
-    assert browser.put("/api/reminders/subscription", json=SUBSCRIPTION).status_code == 401
-    assert browser.post("/api/signup", json=RAHAF).status_code == 201
-    assert browser.put("/api/reminders/subscription", json={**SUBSCRIPTION, "endpoint": "https://evil.example/x"}).status_code == 400
-    assert browser.put("/api/reminders/subscription", json=SUBSCRIPTION).status_code == 200
-
-
-def test_reminders_are_sent_only_after_a_break_and_stop_after_three(new_browser, sql, db_url):
-    from psycopg.rows import dict_row
-
-    from app.reminders import claim_due
-
-    browser = new_browser()
-    browser.post("/api/signup", json=RAHAF)
-    browser.put("/api/reminders/subscription", json=SUBSCRIPTION)
-
-    def due():
-        with psycopg.connect(db_url, row_factory=dict_row) as conn:
-            return claim_due(conn)
-
-    assert due() == [], "they were just here"
-    sql("update push_subscriptions set last_seen_at = now() - interval '4 days'")
-    for count in (1, 2, 3):
-        assert [row["sent_count"] for row in due()] == [count]
-        assert due() == [], "never twice in a row"
-        sql("update push_subscriptions set last_sent_at = now() - interval '5 days'")
-    assert due() == [], "after three with no visit, we stop"
-    browser.put("/api/reminders/subscription", json=SUBSCRIPTION)
-    assert sql("select sent_count from push_subscriptions").fetchone()[0] == 0
-
-
-def test_another_user_cannot_remove_a_device(new_browser, sql):
-    owner, other = new_browser(), new_browser()
-    owner.post("/api/signup", json=RAHAF)
-    other.post("/api/signup", json=DANIA)
-    owner.put("/api/reminders/subscription", json=SUBSCRIPTION)
-    other.delete("/api/reminders/subscription", json={"endpoint": SUBSCRIPTION["endpoint"]})
-    assert sql("select count(*) from push_subscriptions").fetchone()[0] == 1

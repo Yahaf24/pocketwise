@@ -3,10 +3,10 @@
   --pw-green: #1F6B57;
   --pw-green-glow: rgba(31, 107, 87, 0.35);
   --pw-neutral: #9AA7A5;
-  --pw-light-fg: #183F35;
-  --pw-light-bg: #DCEFE4;
+  --pw-light-fg: #13213A;
+  --pw-light-bg: #E2F0EA;
   --pw-banner-bg: #FFFDF8;
-  --pw-banner-fg: #183F35;
+  --pw-banner-fg: #13213A;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -15,7 +15,7 @@
     --pw-neutral: #6F807D;
     --pw-light-fg: #EEF1F6;
     --pw-light-bg: #1C3D36;
-    --pw-banner-bg: #173029;
+    --pw-banner-bg: #17243A;
     --pw-banner-fg: #EEF1F6;
   }
 }
