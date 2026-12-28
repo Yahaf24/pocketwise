@@ -6,6 +6,7 @@ import { lang, locale, t } from "./i18n.js";
 import { getAuth } from "./auth.js";
 import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
+import { CATEGORIES, categoryRows, renderCategoryChart } from "./category-chart.js";
 import { goalMeter } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
 import { renderMonthDonut } from "./month-donut.js";
@@ -19,6 +20,7 @@ const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VIEWS = ["home", "budget", "goal", "settings"];
+const CATEGORY_NAMES = Object.fromEntries(CATEGORIES);
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
@@ -26,7 +28,7 @@ let compareAgain = false; // the user asked to see rejected suggestions again (D
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
 let editing = null; // the expense open in the window, or null when adding a new one
-let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], fingerprint: "" };
+let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, fingerprint: "" };
 
 /** Today in the user's own time zone. */
 function today() {
@@ -118,9 +120,9 @@ const budgetNow = () => ({ income: state.income, expenses: state.expenses, plan:
   savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) });
 
 async function load() {
-  const [income, expenses, goal, contributions, plan, rejections] = await Promise.all([store.getIncome(), store.listExpenses(),
-    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections()]);
-  state = { income, expenses, goal, contributions, plan, rejections, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets] = await Promise.all([store.getIncome(), store.listExpenses(),
+    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets()]);
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   render();
 }
@@ -140,6 +142,7 @@ function render() {
   $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
+  renderCategoryChart($("category-chart"), categoryRows(expenses, state.categoryBudgets));
   $("no-expenses").hidden = expenses.length > 0;
   $("expenses").replaceChildren(...expenses.map((e) => expenseRow(e, true)));
   $("home-expenses").replaceChildren(...(expenses.length
@@ -234,7 +237,7 @@ function renderBrowserData(accountIsEmpty) {
 function expenseRow(e, editable) {
   const flexible = e.kind === "flexible";
   const row = el("li", "", el("span", flexible ? "tile flex" : "tile", icon(e.kind)),
-    el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"))), money(e.amount));
+    el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", CATEGORY_NAMES[e.category ?? "other"])), money(e.amount));
   if (editable) {
     const edit = el("button", "edit", icon("edit"));
     edit.type = "button";
@@ -390,6 +393,7 @@ function fillGoalForm() {
   $("goal-deadline").value = goal.deadline;
 }
 function fillForms() {
+  for (const [id] of CATEGORIES) $(`budget-${id}`).value = state.categoryBudgets[id] ? state.categoryBudgets[id] / 100 : "";
   if (state.income) $("income").value = typed(state.income);
   fillGoalForm();
 }
@@ -401,6 +405,7 @@ function openExpense(expense) {
   $("expense-name").value = expense?.name ?? "";
   $("expense-amount").value = expense ? typed(expense.amount) : "";
   $("expense-form").elements.kind.value = expense?.kind ?? "essential";
+  $("expense-category").value = expense?.category ?? "other";
   $("expense-remove").hidden = !expense;
   $("expense-status").textContent = "";
   validate([[$("expense-name"), ""], [$("expense-amount"), ""]]);
@@ -416,7 +421,35 @@ function openSaving() {
   $("saving-dialog").showModal();
 }
 
+/** A budget field for each category, and the category list in the expense window. */
+function setUpCategories() {
+  for (const [id, label] of CATEGORIES) {
+    $("expense-category").add(new Option(label, id));
+    const input = el("input", "");
+    input.id = `budget-${id}`;
+    input.inputMode = "decimal";
+    input.dir = "ltr";
+    input.autocomplete = "off";
+    $("category-fields").append(el("label", "", label, input));
+  }
+  $("category-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const amounts = CATEGORIES.map(([id]) => {
+      const text = $(`budget-${id}`).value.trim();
+      return [id, text ? parseAmount(text) : 0]; // empty = no budget
+    });
+    const bad = amounts.find(([, amount]) => amount === null);
+    $("category-error").textContent = bad ? AMOUNT_HELP : "";
+    if (bad) return $(`budget-${bad[0]}`).focus();
+    save(event.currentTarget.querySelector("button[type=submit]"), async () => {
+      for (const [id, amount] of amounts)
+        if (amount !== (state.categoryBudgets[id] ?? 0)) await store.setCategoryBudget(id, amount);
+    }, t("התקציב נשמר."));
+  });
+}
+
 function setUpForms() {
+  setUpCategories();
   const onSubmit = (id, handler) => $(id).addEventListener("submit", (event) => {
     event.preventDefault();
     handler(event.currentTarget, event.currentTarget.querySelector("button[type=submit]"));
@@ -431,7 +464,7 @@ function setUpForms() {
     const name = $("expense-name").value.trim(), amount = parseAmount($("expense-amount").value);
     if (!validate([[$("expense-name"), name ? "" : t("צריך לתת שם להוצאה.")],
       [$("expense-amount"), amount === null ? AMOUNT_HELP : ""]])) return;
-    const expense = { name, amount, kind: form.elements.kind.value }, id = editing?.id;
+    const expense = { name, amount, kind: form.elements.kind.value, category: $("expense-category").value }, id = editing?.id;
     saveExpense(button, () => (id ? store.updateExpense(id, expense) : store.addExpense(expense)), id ? t("ההוצאה עודכנה.") : t("ההוצאה נוספה."));
   });
   const saveExpense = async (button, action, done) => {
@@ -507,9 +540,10 @@ function setUpSettings(user) {
 /** An invented student budget (profile "dana" in tests/vectors.json), offered only when nothing is saved yet. */
 async function saveExample() {
   await store.setIncome(400000);
-  for (const [name, amount, kind] of [[t("שכר דירה וחשבונות"), 180000, "essential"], [t("אוכל וסופר"), 80000, "essential"],
-    [t("תחבורה ציבורית"), 25000, "essential"], [t("קפה ומסעדות"), 25000, "flexible"], [t("מנויים וסטרימינג"), 10000, "flexible"]])
-    await store.addExpense({ name, amount, kind });
+  for (const [name, amount, kind, category] of [[t("שכר דירה וחשבונות"), 180000, "essential", "other"],
+    [t("אוכל וסופר"), 80000, "essential", "food"], [t("תחבורה ציבורית"), 25000, "essential", "transport"],
+    [t("קפה ומסעדות"), 25000, "flexible", "fun"], [t("מנויים וסטרימינג"), 10000, "flexible", "subscriptions"]])
+    await store.addExpense({ name, amount, kind, category });
   await store.setGoal({ name: t("מחשב נייד"), target: 600000, initialSaved: 0, deadline: addMonths(today(), 6) });
 }
 
