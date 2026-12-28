@@ -137,3 +137,7 @@ Chosen by Rahaf after finding Nahla's Neon project: one database for the team, r
 - D11 needs team confirmation.
 - D13 is built and tested locally; Dania and Nahla still need to confirm it. The tables exist in Neon `main` since 27 Dec 2026. Since 27 Dec 2026 the server is online on Railway and connected to Neon. Not done yet: password reset. The team should read the privacy page and choose a private contact address; for now it points to the public GitHub issues.
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).
+
+## D17 (Proposed): monthly donut on the home page
+
+The home page shows where the monthly income goes: expenses, saving for the goal (as in D16) and what stays free. When expenses and saving are higher than the income, the difference is written in red and there is no negative part. It replaces the thin split bar. Colours were checked for colour blindness.

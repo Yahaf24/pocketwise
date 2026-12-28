@@ -310,4 +310,12 @@ export const EN = {
   "הגעת ליעד בזכות ההתמדה שלך. זה הישג גדול, ויש לך כל סיבה להיות גאה.": "You reached your goal because you kept at it. That's a big achievement, and you have every reason to be proud.",
   "מה היעד הבא שלך?": "What's your next goal?",
   "להציג אנימציות ולהשמיע צליל בחגיגה": "Show celebration animations and play the sound",
+  "סקירה חודשית": "Monthly overview",
+  "הוצאות": "Expenses",
+  "חיסכון ליעד": "Saving for the goal",
+  "יתרה פנויה": "Free balance",
+  "הוספת הכנסה": "Add income",
+  "כדי לראות את התרשים, הוסיפו את ההכנסה החודשית.": "To see the chart, add your monthly income.",
+  "הכנסות": "Income",
+  "ההוצאות והחיסכון ליעד גבוהים מההכנסה ב-": "Expenses and saving are higher than your income by ",
 };
