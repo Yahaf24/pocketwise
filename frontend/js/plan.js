@@ -7,6 +7,7 @@ import { getAuth } from "./auth.js";
 import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { renderGoalLight } from "./goal-light.js";
+import { renderMonthDonut } from "./month-donut.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
@@ -110,6 +111,11 @@ async function save(button, action, done, showError = (text) => say(text, "error
 const goalNow = (goal, contributions) =>
   ({ target: goal.target, saved: goal.initialSaved + totalContributed(contributions), deadline: goal.deadline });
 
+/** The budget as it is now, for the donut and for "is it worth buying?". */
+const budgetNow = () => ({ income: state.income, expenses: state.expenses, plan: state.plan,
+  goal: state.goal && goalNow(state.goal, state.contributions),
+  savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) });
+
 async function load() {
   const [income, expenses, goal, contributions, plan, rejections] = await Promise.all([store.getIncome(), store.listExpenses(),
     store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections()]);
@@ -127,16 +133,9 @@ function render() {
   $("overview").hidden = empty;
 
   const s = monthlySummary(income, expenses);
-  const rows = [["essential", t("חיוניות"), s.essential], ["flexible", t("גמישות"), s.flexible], ["free", t("פנוי"), Math.max(s.balance, 0)]];
-  const whole = Math.max(income, s.total_expenses, 1);
   $("balance-title").textContent = s.balance < 0 ? t("כרגע חסר לי בכל חודש") : t("פנוי לי בכל חודש");
   $("balance").replaceChildren(money(Math.abs(s.balance)));
-  $("split").replaceChildren(...rows.map(([kind, , value]) => {
-    const part = el("span", kind);
-    part.style.width = `${(100 * value) / whole}%`; // only the bar's width; the amounts come from the engine
-    return part;
-  }));
-  $("split-text").replaceChildren(...rows.map(([kind, label, value]) => el("li", kind, `${label} `, money(value))));
+  renderMonthDonut($("month-donut"), budgetNow(), today());
   $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
@@ -519,9 +518,7 @@ export async function initPlan() {
     setUpSettings(user);
     await load();
     if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts
-    setUpPurchase(() => ({ income: state.income, expenses: state.expenses, plan: state.plan,
-      goal: state.goal && goalNow(state.goal, state.contributions),
-      savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) }), today);
+    setUpPurchase(budgetNow, today);
   } catch (e) {
     say(e.message, "error"); // never fall back to guest data when an account can't be reached
     return;
