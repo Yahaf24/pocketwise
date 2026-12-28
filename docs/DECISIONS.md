@@ -107,6 +107,8 @@ It shows the numbers, says the decision is the user's, and saves nothing.
 - **In-app setting "אנימציות חגיגה"** (default on): the user can turn the moving effects off even when the operating system's reduce-motion is not on. Stored in LocalStorage (`pocketwise.celebrations` = "off", the same key as the money rain setting from PR #11, so there is one switch for all effects). When off, the result is the same as reduced motion: the message and a steady green light, no lights, fireworks, confetti, emoji or money rain. All effects check `celebrationMotionAllowed()` in `frontend/js/motion-settings.js`.
 - Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/js/motion-settings.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
 
+Added (Proposed): the celebration also plays a short sound (soft fireworks, drums, applause, coins, a little trumpet), made in the browser. The celebrations setting turns it off too. The words are now warmer and ask about the next goal.
+
 ## D12 — User accounts with Supabase (Replaced by D13 on 27 Dec 2026)
 Optional accounts so a user's data is kept across browsers and devices. Chosen by Rahaf: **Supabase Auth + Supabase Postgres**, called straight from the browser, so the site can stay on GitHub Pages with no Flask server to host. This replaces the Flask + PostgreSQL idea in `docs/V2-ACCOUNTS.md`.
 - **Sign-up:** username, email, password (8–72 characters). Username 3–30 letters (Hebrew or English), digits, `.`, `-`, `_`; unique, case-insensitive. **Login:** email + password. **Logout**, **password reset** by email link, and **persistent sessions** (supabase-js keeps the session in this browser and refreshes it).
