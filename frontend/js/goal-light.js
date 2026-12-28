@@ -5,6 +5,7 @@
 //   "off"       -> neutral grey (never red: no financial shaming, CLAUDE.md rule 9)
 // Display only: it never computes or changes amounts.
 
+import { celebrationSound } from "./celebration-sound.js";
 import { t } from "./i18n.js";
 import { moneyRain } from "./money-rain.js";
 import { partyLights } from "./party-lights.js";
@@ -16,6 +17,7 @@ export const GOAL_LIGHT_LABELS = {
   celebrate: t("הגעת ליעד! 🎉"),
 };
 const CELEBRATION_MS = 5500;
+const BANNER_MS = 8000;
 const lastLight = new WeakMap();
 
 /**
@@ -52,6 +54,7 @@ export function renderGoalLight(container, light, { previousLight, currency = "I
 /** The full celebration. Resolves when every effect has finished and removed itself. */
 export function celebrate({ currency = "ILS" } = {}) {
   showBanner();
+  celebrationSound();
   return Promise.all([
     partyLights({ durationMs: CELEBRATION_MS }),
     fireworks(CELEBRATION_MS),
@@ -65,10 +68,12 @@ function showBanner() {
   banner.className = "pw-celebration-banner";
   banner.setAttribute("role", "alert");
   banner.innerHTML = '<span class="pw-celebration-banner__emoji" aria-hidden="true">🎉🎊</span>'
-    + `<strong>${t("הגעת ליעד!")}</strong><span>${t("כל הכבוד, החיסכון שלך הצליח.")}</span>`;
+    + `<strong>${t("כל הכבוד, עשית את זה!")}</strong>`
+    + `<span>${t("הגעת ליעד בזכות ההתמדה שלך. זה הישג גדול, ויש לך כל סיבה להיות גאה.")}</span>`
+    + `<span>${t("מה היעד הבא שלך?")}</span>`;
   document.body.appendChild(banner);
-  setTimeout(() => banner.classList.add("pw-celebration-banner--out"), CELEBRATION_MS - 600);
-  setTimeout(() => banner.remove(), CELEBRATION_MS);
+  setTimeout(() => banner.classList.add("pw-celebration-banner--out"), BANNER_MS - 600);
+  setTimeout(() => banner.remove(), BANNER_MS);
 }
 
 /* ---------- fireworks, confetti and emoji on one canvas ---------- */
