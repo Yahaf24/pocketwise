@@ -46,14 +46,14 @@ function translatePage() {
 }
 
 /** Save the choice and show the page in it. */
-function choose(next, dialog) {
+function choose(next, dialog, firstVisit) {
   try {
     localStorage.setItem(LANG_KEY, next);
   } catch {
     dialog.close(); // the browser doesn't allow saving, so the language can't change
     return;
   }
-  if (next === lang) dialog.close();
+  if (next === lang && !firstVisit) dialog.close();
   else location.reload();
 }
 
@@ -89,7 +89,7 @@ function languageDialog(firstVisit) {
     button.lang = code;
     button.className = !firstVisit && code === lang ? "primary" : "secondary";
     button.textContent = name;
-    button.addEventListener("click", () => choose(code, dialog));
+    button.addEventListener("click", () => choose(code, dialog, firstVisit));
     dialog.append(button);
   }
   dialog.addEventListener("cancel", (event) => { if (firstVisit) event.preventDefault(); });

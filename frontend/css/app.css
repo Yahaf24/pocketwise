@@ -60,4 +60,6 @@ a { color: var(--accent); font-weight: 700; }
 .lang-dialog.first img { flex: none; }
 .lang-dialog.first .brand { font-size: 28px; }
 .lang-dialog.first button { flex: none; width: min(320px, 100%); background: var(--surface); }
+.lang-dialog.first .button { flex: none; width: min(320px, 100%); }
+.lang-dialog.first p.muted { max-width: 340px; }
 html[dir="ltr"] input[type="email"], html[dir="ltr"] input[type="password"], html[dir="ltr"] input[dir="ltr"] { text-align: left; }

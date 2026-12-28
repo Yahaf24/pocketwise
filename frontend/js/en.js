@@ -305,4 +305,7 @@ export const EN = {
   "מה רוצים לקנות?": "What would you like to buy?",
   "כמה זה עולה?": "How much is it?",
   "לבדוק יחד": "Check together",
+  "ברוכים הבאים ל-PocketWise": "Welcome to PocketWise",
+  "עם חשבון הנתונים נשמרים ונגישים מכל מכשיר. בלי חשבון הם נשמרים רק בדפדפן הזה.": "With an account your data is saved and available on any device. Without one it stays only in this browser.",
+  "להמשיך בלי חשבון": "Continue without an account",
 };
