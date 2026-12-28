@@ -143,6 +143,7 @@ function render() {
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
   renderCategoryChart($("category-chart"), categoryRows(expenses, state.categoryBudgets));
+  $("category-hint").hidden = Object.keys(state.categoryBudgets).length > 0;
   $("no-expenses").hidden = expenses.length > 0;
   $("expenses").replaceChildren(...expenses.map((e) => expenseRow(e, true)));
   $("home-expenses").replaceChildren(...(expenses.length
@@ -393,6 +394,7 @@ function fillGoalForm() {
   $("goal-deadline").value = goal.deadline;
 }
 function fillForms() {
+  $("category-details").open = !Object.keys(state.categoryBudgets).length; // nothing to compare with yet
   for (const [id] of CATEGORIES) $(`budget-${id}`).value = state.categoryBudgets[id] ? state.categoryBudgets[id] / 100 : "";
   if (state.income) $("income").value = typed(state.income);
   fillGoalForm();

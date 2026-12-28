@@ -343,6 +343,7 @@ export const EN = {
   "⚠ קרוב לתקרה": "⚠ Close to the limit",
   "⛔ חריגה": "⛔ Over budget",
   "תקציב מול הוצאות בפועל": "Budget vs. actual spending",
+  "כדי להשוות, כתבו כמה תכננתם להוציא בכל קטגוריה.": "To compare, write how much you planned to spend in each category.",
   "תקציב מתוכנן לכל קטגוריה": "Planned budget for each category",
   "שמירת התקציב": "Save budget",
   "קטגוריה": "Category",
