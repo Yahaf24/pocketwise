@@ -5,15 +5,14 @@
 //   "off"       -> neutral grey (never red: no financial shaming, CLAUDE.md rule 9)
 // Display only: it never computes or changes amounts.
 
-import { t } from "./i18n.js";
 import { moneyRain } from "./money-rain.js";
 import { partyLights } from "./party-lights.js";
 import { celebrationMotionAllowed } from "./motion-settings.js";
 
 export const GOAL_LIGHT_LABELS = {
-  off: t("בואו נבדוק יחד את האפשרויות"),
-  on_track: t("בדרך ליעד"),
-  celebrate: t("הגעת ליעד! 🎉"),
+  off: "בואו נבדוק יחד את האפשרויות",
+  on_track: "בדרך ליעד",
+  celebrate: "הגעת ליעד! 🎉",
 };
 const CELEBRATION_MS = 5500;
 const lastLight = new WeakMap();
@@ -65,7 +64,7 @@ function showBanner() {
   banner.className = "pw-celebration-banner";
   banner.setAttribute("role", "alert");
   banner.innerHTML = '<span class="pw-celebration-banner__emoji" aria-hidden="true">🎉🎊</span>'
-    + `<strong>${t("הגעת ליעד!")}</strong><span>${t("כל הכבוד, החיסכון שלך הצליח.")}</span>`;
+    + "<strong>הגעת ליעד!</strong><span>כל הכבוד, החיסכון שלך הצליח.</span>";
   document.body.appendChild(banner);
   setTimeout(() => banner.classList.add("pw-celebration-banner--out"), CELEBRATION_MS - 600);
   setTimeout(() => banner.remove(), CELEBRATION_MS);

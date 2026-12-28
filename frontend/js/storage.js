@@ -4,7 +4,6 @@
 //   cookie. This code never sends a user id.
 // Both stores have the same methods, and every amount is integer agorot (CLAUDE.md rule 2).
 
-import { t } from "./i18n.js";
 import { friendlyAuthError } from "./auth-validation.js";
 import { addContribution } from "./engine.js";
 
@@ -12,7 +11,7 @@ const GUEST_KEY = "pocketwise.guest.v1";
 const MAX_AGOROT = 1_000_000_000; // ₪10,000,000 (D2)
 const KINDS = ["essential", "flexible"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const EXPENSE_GONE = t("ההוצאה כבר לא קיימת. רעננו את הדף.");
+const EXPENSE_GONE = "ההוצאה כבר לא קיימת. רעננו את הדף.";
 
 function checkAgorot(value, { min = 0 } = {}) {
   if (!Number.isSafeInteger(value) || value < min || value > MAX_AGOROT)
