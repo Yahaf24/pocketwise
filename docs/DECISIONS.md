@@ -150,7 +150,7 @@ The goal screen shows the percent saved, saved, left, total, the monthly saving 
 
 Each expense has a category (food, transport, clothes, going out, subscriptions, other) and each category may have a planned monthly budget. The budget screen compares them: a calm note from 90% of the budget and a soft amber one above it, never red or a warning sign (supportive tone); none when spending is exactly as planned (rent, for example) or without a budget. Actual means the monthly expenses already entered; there are no dated purchases. Database: 005_categories.sql, run before deploying.
 
-Updated 29 Dec 2026: 26 categories, each with its own icon and colour, chosen from a grid. The six older ids are kept (food, transport, clothes, fun, subscriptions, other), some with a fuller name, so saved data is unchanged. The comparison is one line per category with a usage bar; budget warnings also show on the home page and right after adding an expense. Database: 007_more_categories.sql. Not built yet: a user's own categories, and editing or hiding categories.
+Updated 29 Dec 2026: 26 categories, each with its own icon and colour, chosen from a grid. The six older ids are kept (food, transport, clothes, fun, subscriptions, other), some with a fuller name, so saved data is unchanged. The comparison is one line per category with a usage bar; budget warnings also show on the home page and right after adding an expense. Database: 007_more_categories.sql. Updated 29 Dec 2026: users add their own categories (name, colour, icon from the built-in set), change any category, and hide any except "other". Nothing is deleted: a hidden category keeps its expenses and still shows wherever money was spent. Database: 009_category_settings.sql.
 
 ## D20 (Proposed): Reward Yourself
 

@@ -136,6 +136,15 @@
           </form>
         </details>
       </section>
+      <section class="card" aria-labelledby="categories-title">
+        <h2 id="categories-title">הקטגוריות שלי</h2>
+        <button type="button" id="new-category" class="primary">קטגוריה חדשה</button>
+        <details>
+          <summary>עריכה והסתרה של קטגוריות</summary>
+          <p class="muted">קטגוריה מוסתרת לא מוצעת בהוצאה חדשה. ההוצאות שכבר רשומות בה נשארות.</p>
+          <ul id="category-list" class="expenses"></ul>
+        </details>
+      </section>
       <section class="card" aria-labelledby="expenses-title">
         <h2 id="expenses-title">הוצאות חודשיות</h2>
         <p id="no-expenses" class="muted">עוד אין הוצאות. כדאי להתחיל מהגדולות: שכר דירה, אוכל, תחבורה.</p>
@@ -217,7 +226,7 @@
       </div>
       <p id="report-error" class="field-error" role="alert"></p>
       <div class="buttons report-download">
-        <button type="button" id="report-pdf">הורדת PDF</button>
+        <button type="button" id="report-pdf" class="primary">הורדת PDF</button>
         <button type="button" id="report-excel" class="secondary">ייצוא ל-Excel</button>
       </div>
       <p class="muted report-download">ל-PDF: בחלון שייפתח בחרו "שמירה כ-PDF". קובץ ה-Excel הוא בפורמט CSV.</p>
@@ -320,6 +329,27 @@
   </section>
 </main>
 
+<dialog id="category-dialog" aria-labelledby="category-title">
+  <form id="category-edit-form" novalidate>
+    <h2 id="category-title"></h2>
+    <p id="category-status" class="status error" role="alert"></p>
+    <label for="category-name">שם הקטגוריה
+      <input id="category-name" maxlength="30" autocomplete="off" aria-describedby="category-name-error">
+      <span id="category-name-error" class="field-error"></span>
+    </label>
+    <label for="category-colour">צבע
+      <input id="category-colour" type="color">
+    </label>
+    <fieldset>
+      <legend>אייקון</legend>
+      <div id="category-icons" class="picker"></div>
+    </fieldset>
+    <div class="buttons">
+      <button type="submit" class="primary">שמירה</button>
+      <button type="button" id="category-cancel" class="secondary">ביטול</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="expense-dialog" aria-labelledby="expense-title">
   <form id="expense-form" novalidate>
     <h2 id="expense-title"></h2>

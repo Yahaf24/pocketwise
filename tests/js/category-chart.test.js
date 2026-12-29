@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CATEGORIES, categoryRows, sentence } from "../../frontend/js/category-chart.js";
+import { CATEGORIES, applyCategorySettings, categoryName, categoryRows, sentence } from "../../frontend/js/category-chart.js";
 
 const rows = (expenses, budgets) => Object.fromEntries(categoryRows(expenses, budgets).map((r) => [r.id, r]));
 
@@ -39,4 +39,16 @@ test("every category has one id, an icon, and is accepted by the browser store a
     assert.ok(icons.includes(`id="cat-${id}"`), `icon ${id}`);
     for (const list of [store, server]) assert.ok(list.match(/CATEGORIES = [\[(]([^\])]*)/)[1].includes(`"${id}"`), id);
   }
+});
+test("own categories come before other, built-ins can be renamed, and hiding keeps what was spent", () => {
+  const own = "c-3f2b1c9e-8a4d-4b6e-9f10-2c5d7e8a9b01", built = CATEGORIES.length;
+  applyCategorySettings([{ id: own, name: "Coffee", colour: "#112233", icon: "restaurants", hidden: false },
+    { id: "fun", name: "Games", colour: "#000000", icon: "fun", hidden: true },
+    { id: "pets", name: null, colour: "#000000", icon: "pets", hidden: true }]);
+  assert.deepEqual([CATEGORIES.length, CATEGORIES.at(-2)[0], CATEGORIES.at(-1)[0]], [built + 1, own, "other"]);
+  assert.deepEqual([categoryName(own), categoryName("fun"), categoryName("no-such")], ["Coffee", "Games", categoryName("other")]);
+  const rows = categoryRows([{ category: "fun", amount: 100 }, { category: own, amount: 50 }], { pets: 1000 });
+  assert.deepEqual(rows.map((r) => r.id), ["fun", own]);
+  applyCategorySettings([]);
+  assert.equal(CATEGORIES.length, built);
 });
