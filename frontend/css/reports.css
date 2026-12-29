@@ -44,3 +44,8 @@
   .report-print-head { display: flex; align-items: center; gap: 10px; border-bottom: 3px solid var(--accent); padding-bottom: 8px; color: var(--accent); }
   .report-print-head span { margin-inline-start: auto; color: var(--muted); font-size: 13px; }
 }
+.report-history { list-style: none; margin: 0; padding: 0; }
+.report-history > li { border-top: 1px solid var(--line); padding: 12px 0; }
+.report-history h3 { margin: 0 0 6px; font-size: 16px; }
+.report-history summary { padding: 10px 0; cursor: pointer; } /* a list item, so it keeps its arrow */
+@media print { .report-history details:not([open]) { display: none; } }

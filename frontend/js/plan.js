@@ -151,10 +151,10 @@ function renderOneTime(gifts) {
 }
 
 async function load() {
-  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories] = await Promise.all([store.getIncome(), store.listExpenses(),
-    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts(), store.listCategories()]);
+  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history] = await Promise.all([store.getIncome(), store.listExpenses(),
+    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts(), store.listCategories(), store.listHistory()]);
   applyCategorySettings(categories);
-  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   if (JSON.stringify(categories) !== shownSettings) {
     shownSettings = JSON.stringify(categories);

@@ -158,8 +158,12 @@ When the goal is reached, the app suggests a small present: up to 20, 50, 100, 1
 
 ## D21 (Proposed): dated one-time expenses and reports
 
-Built 29 Dec 2026. An expense is either monthly (as before, no date) or one-time with a date. One-time expenses are kept in the table of bought presents (006), which gets a category and essential/flexible (008_one_time_expenses.sql, only adds columns). A month's budget comparison counts the monthly expenses and that month's one-time ones. The reports screen counts only recorded data: week, year and date-range reports hold one-time expenses and savings only, and a comparison is shown only when the earlier period has records. Not built yet: history of income and monthly expenses.
+Built 29 Dec 2026. An expense is either monthly (as before, no date) or one-time with a date. One-time expenses are kept in the table of bought presents (006), which gets a category and essential/flexible (008_one_time_expenses.sql, only adds columns). A month's budget comparison counts the monthly expenses and that month's one-time ones. The reports screen counts only recorded data: week, year and date-range reports hold one-time expenses and savings only, and a comparison is shown only when the earlier period has records. History of income and monthly expenses: D22.
 
 Updated 29 Dec 2026: the report can be saved as PDF through the browser's print window, and its expenses and savings downloaded as a CSV file that Excel opens. No library, and the files are made in the browser.
 
 Updated 29 Dec 2026: month comparison, a six-month chart, changes by category and short insights. They use one-time expenses and savings only, the data that has dates. A month before the first record is "no data", not zero. Insights are fixed sentences filled from the numbers, in the calm tone of D19, with no advice about investing.
+
+## D22 (Proposed): monthly history of income and fixed expenses
+
+Built 29 Dec 2026. For each month the app keeps the monthly income and the fixed (monthly) expenses as they were. Any change updates the current month only; earlier months are never changed or removed, also when an expense is edited or deleted later. One-time expenses keep their own date and are not copied. A month with no change carries the record before it, and the reports say so. Nothing is filled in for months before the first record, which starts the first time the app is opened after this change. The server decides the month by Israel time, the guest browser by its own clock. A guest's earlier months are copied into a new account. Database: 010_monthly_history.sql, only adds a table.
