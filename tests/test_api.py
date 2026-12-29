@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -631,3 +631,20 @@ def test_two_releases_at_once_run_a_migration_once(db_url, sql, tmp_path, monkey
     finally:
         sql("drop table if exists only_once")
         sql("delete from schema_migrations where name = '902_slow.sql'")
+
+
+def test_own_categories_are_saved_changed_and_private(rahaf, new_browser):
+    own = "c-3f2b1c9e-8a4d-4b6e-9f10-2c5d7e8a9b01"
+    setting = {"name": "Coffee", "colour": "#112233", "icon": "restaurants", "hidden": False}
+    assert rahaf.put(f"/api/categories/{own}", json=setting).status_code == 200
+    assert rahaf.post("/api/expenses", json={**RENT, "category": own}).status_code == 201
+    assert rahaf.put(f"/api/categories/{own}", json={**setting, "hidden": True}).status_code == 200
+    assert rahaf.get("/api/categories").json == {"categories": [{"id": own, **setting, "hidden": True}]}
+    assert rahaf.get("/api/expenses").json["expenses"][0]["category"] == own, "hiding keeps the expenses"
+    assert rahaf.put("/api/categories/food", json={**setting, "name": None}).status_code == 200
+    for bad in ({**setting, "colour": "red"}, {**setting, "icon": "x"}, {**setting, "name": None}, {**setting, "name": "a" * 31}):
+        assert rahaf.put(f"/api/categories/{own}", json=bad).status_code == 400
+    assert rahaf.put("/api/categories/other", json={**setting, "hidden": True}).status_code == 400
+    assert rahaf.put("/api/categories/cars", json=setting).status_code == 400
+    stranger = new_browser()
+    assert stranger.get("/api/categories").status_code == 401

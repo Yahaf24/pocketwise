@@ -2,7 +2,7 @@
 
 import { t, locale } from "./i18n.js";
 import { formatMoney, parseAmount } from "./engine.js";
-import { CATEGORIES, categoryTile } from "./category-chart.js";
+import { CATEGORIES, categoryName, categoryTile } from "./category-chart.js";
 import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary,
   periodRange, previousRange, total }
   from "./reports-data.js";
@@ -10,7 +10,6 @@ import { byCategory, categoryChanges, change, filterItems, inRange, insights, mo
 import { shekels, toCsv } from "./reports-export.js";
 
 const $ = (id) => document.getElementById(id);
-const NAMES = Object.fromEntries(CATEGORIES.map(([id, label]) => [id, label]));
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -98,12 +97,12 @@ function renderTrends({ expenses, gifts: oneTime, contributions, plan, categoryB
   const changes = categoryChanges(inRange(oneTime, range), inRange(oneTime, previousRange("month", range)));
   const hasEarlier = inRange(oneTime, previousRange("month", range)).length > 0;
   $("report-changes").replaceChildren(...(changes.length ? changes.map((c) => el("li", "", categoryTile(c.id),
-    el("span", "name", NAMES[c.id] ?? NAMES.other, el("small", "", c.diff > 0 ? t("עלייה") : t("ירידה"))), delta(c)))
+    el("span", "name", categoryName(c.id), el("small", "", c.diff > 0 ? t("עלייה") : t("ירידה"))), delta(c)))
     : [el("li", "muted", hasEarlier ? t("אין שינוי לעומת החודש הקודם.") : t("אין מספיק נתונים להשוואה עם החודש הקודם."))]));
 
   const found = insights({ expenses, oneTime, contributions, plan, budgets: categoryBudgets }, today);
   $("report-insights").replaceChildren(...(found.length ? found.map((i) => el("li", "", INSIGHTS[i.type]({
-    name: NAMES[i.id] ?? "", amount: formatMoney(i.amount), percent: `${i.percent}%` })))
+    name: categoryName(i.id), amount: formatMoney(i.amount), percent: `${i.percent}%` })))
     : [el("li", "muted", t("עוד אין מספיק נתונים לתובנות. אחרי שתוסיפו הוצאות או חיסכון הן יופיעו כאן."))]));
 }
 
@@ -118,6 +117,10 @@ export function setUpReports(getState, today) {
   const amountIn = (id) => ($(id).value.trim() ? parseAmount($(id).value.trim()) : null);
 
   function render() {
+    // Hidden categories stay here, so older expenses can still be found.
+    const chosen = $("report-category").value;
+    $("report-category").replaceChildren(new Option(t("כל הקטגוריות"), ""), ...CATEGORIES.map(([id, label]) => new Option(label, id)));
+    $("report-category").value = chosen;
     renderTrends(getState(), today());
     const { income, expenses, gifts: oneTime, contributions, plan } = getState();
     const range = period(), { kind, from, to } = range;
@@ -161,7 +164,7 @@ export function setUpReports(getState, today) {
       const bar = el("span", "report-bar", el("span"));
       bar.firstChild.style.width = `${(100 * group.amount) / (groups[0].amount || 1)}%`;
       const button = el("button", "report-category", categoryTile(group.id),
-        el("span", "report-name", NAMES[group.id] ?? NAMES.other), money(group.amount), bar);
+        el("span", "report-name", categoryName(group.id)), money(group.amount), bar);
       button.type = "button";
       button.addEventListener("click", () => {
         $("report-category").value = group.id;
@@ -179,7 +182,7 @@ export function setUpReports(getState, today) {
     $("report-found").replaceChildren(t("סך התוצאות: "), money(total(found)));
     $("report-list").replaceChildren(...(found.length
       ? [...found].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).map((e) => el("li", "", categoryTile(e.category ?? "other"),
-        el("span", "name", e.name, el("small", "", `${NAMES[e.category ?? "other"]} · ${e.date ? showDate(e.date) : t("כל חודש")}`)),
+        el("span", "name", e.name, el("small", "", `${categoryName(e.category)} · ${e.date ? showDate(e.date) : t("כל חודש")}`)),
         money(e.amount)))
       : [el("li", "muted", t("לא נמצאו הוצאות."))]));
   }
@@ -188,7 +191,7 @@ export function setUpReports(getState, today) {
   function downloadExcel() {
     const { from, to, items, saved } = shown;
     const rows = [[t("סוג"), t("תאריך"), t("שם ההוצאה"), t("קטגוריה"), t("חיונית או גמישה"), t("סכום")],
-      ...items.map((e) => [e.date ? t("חד-פעמית") : t("כל חודש"), e.date ?? "", e.name, NAMES[e.category ?? "other"],
+      ...items.map((e) => [e.date ? t("חד-פעמית") : t("כל חודש"), e.date ?? "", e.name, categoryName(e.category),
         e.kind === "essential" ? t("חיונית") : t("גמישה"), shekels(e.amount)]),
       ...saved.map((s) => [t("חיסכון"), s.date, "", "", "", shekels(s.amount)])];
     const link = el("a");
@@ -204,7 +207,6 @@ export function setUpReports(getState, today) {
     $("report-printed").textContent = t("הופק בתאריך {date}", { date: showDate(today()) });
   });
 
-  $("report-category").append(new Option(t("כל הקטגוריות"), ""), ...CATEGORIES.map(([id, label]) => new Option(label, id)));
   $("report-from").value = periodRange("month", today()).from;
   $("report-to").value = today();
   for (const id of ["report-period", "report-from", "report-to", "report-text", "report-category", "report-min", "report-max"])

@@ -32,10 +32,58 @@ def _name(body: dict) -> str:
     return name
 
 
+CUSTOM_CATEGORY = re.compile(r"c-[0-9a-f-]{36}")  # the id the browser makes for a user's own category
+MAX_CUSTOM_CATEGORIES = 50
+
+
 def _category(value) -> str:
-    if value not in CATEGORIES:
+    if value not in CATEGORIES and not (isinstance(value, str) and CUSTOM_CATEGORY.fullmatch(value)):
         raise ValidationError("category", ", ".join(CATEGORIES))
     return value
+
+
+def _category_setting(body: dict) -> tuple[str, str | None, str, str, bool]:
+    """A user's own category, or their change to a built-in one (D19)."""
+    category, name, hidden = _category(body.get("id")), body.get("name"), body.get("hidden", False)
+    colour, icon = body.get("colour"), body.get("icon")
+    if name is not None:
+        name = _name(body)
+    if (name is None and category not in CATEGORIES) or (name is not None and len(name) > 30):
+        raise ValidationError("name", "1 to 30 characters")
+    if not isinstance(colour, str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", colour):
+        raise ValidationError("colour", "#rrggbb")
+    if icon not in CATEGORIES:
+        raise ValidationError("icon", "the icon of a built-in category")
+    if type(hidden) is not bool or (hidden and category == "other"):
+        raise ValidationError("hidden", "true or false, and never for other")
+    return category, name, colour, icon, hidden
+
+
+def _save_category_setting(conn, user: dict, setting: tuple) -> None:
+    conn.execute("insert into category_settings (user_id, id, name, colour, icon, hidden) values (%s, %s, %s, %s, %s, %s)"
+                 " on conflict (user_id, id) do update set name = excluded.name, colour = excluded.colour,"
+                 " icon = excluded.icon, hidden = excluded.hidden", (user["id"], *setting))
+
+
+@bp.get("/categories")
+def list_categories():
+    with connect() as conn:
+        rows = conn.execute("select id, name, colour, icon, hidden from category_settings where user_id = %s order by id",
+                            (require_user(conn)["id"],)).fetchall()
+    return jsonify(categories=[dict(row) for row in rows])
+
+
+@bp.put("/categories/<category>")
+def save_category(category: str):
+    with connect() as conn:
+        user = require_user(conn)
+        setting = _category_setting({**json_body(), "id": category})
+        others = conn.execute("select count(*) as n from category_settings where user_id = %s and id like 'c-%%' and id <> %s",
+                              (user["id"], category)).fetchone()["n"]
+        if category not in CATEGORIES and others >= MAX_CUSTOM_CATEGORIES:
+            raise ValidationError("id", "too many categories")
+        _save_category_setting(conn, user, setting)
+    return jsonify(ok=True)
 
 
 def _expense(body: dict) -> tuple[str, int, str, str]:
@@ -370,6 +418,7 @@ def import_budget():
             raise ValidationError("categoryBudgets", "an object is required")
         budgets = [(_category(category), _agorot(budgets, category)) for category in budgets]
         gifts = [_gift(g) for g in _list(body, "gifts")]
+        settings = [_category_setting(c) for c in _list(body, "categories")]
         if goal is None and (contributions or plan or rejections):
             raise ValidationError("goal", "savings and plans need a goal")
         conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two copies at once wait in line
@@ -390,6 +439,8 @@ def import_budget():
                          (user["id"], names, amounts, kinds, categories))
         for gift in gifts:
             _save_gift(conn, user, gift)
+        for setting in settings:
+            _save_category_setting(conn, user, setting)
         for category, amount in budgets:
             _save_category_budget(conn, user, category, amount)
         if goal:
