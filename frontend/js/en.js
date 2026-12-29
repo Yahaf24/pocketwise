@@ -415,4 +415,10 @@ export const EN = {
   "מעולה, תודה": "Great, thanks",
   "בחרתם: {name}. תיהנו! ❤️": "You chose: {name}. Enjoy! ❤️",
   "לראות את הבחירה": "See my choice",
+  "פנוי לי בכל חודש, לפני חיסכון ליעד": "Free for me each month, before saving for the goal",
+  "אחרי חיסכון ליעד: חסרים ": "After saving for the goal: short by ",
+  "אחרי חיסכון ליעד: נשארים ": "After saving for the goal: left over ",
+  "יתרה אחרי חיסכון": "Left after saving",
+  "גירעון": "Shortfall",
+  "גירעון אחרי חיסכון": "Shortfall after saving",
 };

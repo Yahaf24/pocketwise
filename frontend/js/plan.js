@@ -10,7 +10,7 @@ import { CATEGORIES, categoryRows, renderCategoryChart } from "./category-chart.
 import { setUpGift } from "./gift.js";
 import { goalMeter } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
-import { renderMonthDonut } from "./month-donut.js";
+import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { advise, setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
@@ -160,8 +160,16 @@ function render() {
   $("overview").hidden = empty;
 
   const s = monthlySummary(income, expenses);
-  $("balance-title").textContent = s.balance < 0 ? t("כרגע חסר לי בכל חודש") : t("פנוי לי בכל חודש");
+  // With a goal there are two numbers: before saving for it (big) and after (the line under it).
+  const month = monthSplit(budgetNow(), today());
+  const saving = month.parts.find((p) => p.kind === "saving").value;
+  const left = month.over ? -month.over : month.parts.find((p) => p.kind === "spare").value;
+  $("balance-title").textContent = s.balance < 0 ? t("כרגע חסר לי בכל חודש")
+    : saving ? t("פנוי לי בכל חודש, לפני חיסכון ליעד") : t("פנוי לי בכל חודש");
   $("balance").replaceChildren(money(Math.abs(s.balance)));
+  $("balance-after").hidden = !saving;
+  $("balance-after").className = left < 0 ? "after short" : "after";
+  $("balance-after").replaceChildren(left < 0 ? t("אחרי חיסכון ליעד: חסרים ") : t("אחרי חיסכון ליעד: נשארים "), money(Math.abs(left)));
   renderMonthDonut($("month-donut"), budgetNow(), today());
   $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
