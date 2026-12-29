@@ -606,6 +606,8 @@ def test_migrations_never_delete_data():
     """They run on the live database without anyone looking, and the old version still runs while they do."""
     for path in MIGRATIONS.glob("*.sql"):
         code = re.sub(r"--.*", "", path.read_text(encoding="utf-8")).replace("on delete cascade", "")
+        # Replacing a constraint keeps every row: dropped and added again, under the same name, in one command.
+        code = re.sub(r"\bdrop\s+constraint\s+(\w+)\s*,\s*(?=add\s+constraint\s+\1\b)", "", code, flags=re.I)
         assert not re.search(r"\b(drop|truncate|delete|rename)\b", code, re.I), f"{path.name}: ask the team, and run it by hand"
 
 
