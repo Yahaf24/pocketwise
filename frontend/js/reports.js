@@ -3,8 +3,8 @@
 import { t, locale } from "./i18n.js";
 import { formatMoney, parseAmount } from "./engine.js";
 import { CATEGORIES, categoryTile } from "./category-chart.js";
-import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary,
-  periodRange, previousRange, total }
+import { byCategory, categoryChanges, change, differsFromHome, filterItems, inRange, insights, monthSeries, monthSpending,
+  monthSummary, periodRange, previousRange, total }
   from "./reports-data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -144,6 +144,7 @@ export function setUpReports(getState, today) {
       $("report-summary").replaceChildren(...pairs([[t("הכנסות"), money(s.income)], [t("הוצאות"), money(s.spent)],
         [t("חיסכון בפועל"), money(s.saved)], [t("חיסכון מתוכנן"), s.planned === null ? t("אין תוכנית") : money(s.planned)],
         [s.left < 0 ? t("חסר") : t("יתרה"), money(Math.abs(s.left))]]));
+      $("report-home-note").hidden = !differsFromHome(s, expenses);
       $("report-fixed").replaceChildren(...pairs([
         [t("הוצאות חיוניות"), money(total(expenses.filter((e) => e.kind === "essential")))],
         [t("הוצאות גמישות"), money(total(expenses.filter((e) => e.kind === "flexible")))],
