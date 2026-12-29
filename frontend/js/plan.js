@@ -8,9 +8,9 @@ import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fing
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { CATEGORIES, categoryRows, renderCategoryChart } from "./category-chart.js";
 import { setUpGift } from "./gift.js";
-import { goalMeter } from "./goal-meter.js";
+import { goalMeter, meterFacts } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
-import { renderMonthDonut } from "./month-donut.js";
+import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { advise, setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
@@ -160,9 +160,22 @@ function render() {
   $("overview").hidden = empty;
 
   const s = monthlySummary(income, expenses);
-  $("balance-title").textContent = s.balance < 0 ? t("כרגע חסר לי בכל חודש") : t("פנוי לי בכל חודש");
+  // With a goal there are two numbers: before saving for it (big) and after (the line under it).
+  const month = monthSplit(budgetNow(), today());
+  const saving = month.parts.find((p) => p.kind === "saving").value;
+  const left = month.over ? -month.over : month.parts.find((p) => p.kind === "spare").value;
+  $("balance-title").textContent = s.balance < 0 ? t("כרגע חסר לי בכל חודש")
+    : saving ? t("פנוי לי בכל חודש, לפני חיסכון ליעד") : t("פנוי לי בכל חודש");
   $("balance").replaceChildren(money(Math.abs(s.balance)));
+  $("balance-after").hidden = !saving;
+  $("balance-after").className = left < 0 ? "after short" : "after";
+  $("balance-after").replaceChildren(left < 0 ? t("אחרי חיסכון ליעד: חסרים ") : t("אחרי חיסכון ליעד: נשארים "), money(Math.abs(left)));
   renderMonthDonut($("month-donut"), budgetNow(), today());
+  $("month-label").textContent = new Date().toLocaleDateString(locale, { month: "long", year: "numeric" });
+  $("stat-income").replaceChildren(money(income));
+  $("stat-expenses").replaceChildren(money(s.total_expenses));
+  $("stat-saved").replaceChildren(money(goal ? goalNow(goal, contributions).saved : 0));
+  $("qa-goal-text").textContent = goal ? t("עריכת היעד") : t("הגדרת יעד");
   $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
@@ -178,6 +191,7 @@ function render() {
   $("home-add-saving").hidden = $("savings").hidden = !goal;
   $("home-goal-link").textContent = goal ? t("ליעד שלי") : t("הגדרת יעד");
   renderOneTime(state.gifts);
+  $("edit-goal").hidden = !goal; // without a goal the form is already the first thing to fill in
   if (!goal) {
     updateGift({ achieved: false });
     $("answer").replaceChildren(el("p", "muted", t("אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן.")));
@@ -264,7 +278,10 @@ function renderBrowserData(accountIsEmpty) {
 
 function expenseRow(e, editable) {
   const flexible = e.kind === "flexible";
-  const row = el("li", "", el("span", flexible ? "tile flex" : "tile", icon(e.kind)),
+  // The home list (not editable) shows the category; the budget list shows essential or flexible.
+  const tile = editable ? el("span", flexible ? "tile flex" : "tile", icon(e.kind))
+    : el("span", `tile cat-${e.category ?? "other"}`, icon(`cat-${e.category ?? "other"}`));
+  const row = el("li", "", tile,
     el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", CATEGORY_NAMES[e.category ?? "other"])), money(e.amount));
   if (editable) {
     const edit = el("button", "edit", icon("edit"));
@@ -277,11 +294,16 @@ function expenseRow(e, editable) {
 }
 
 function goalProgress(a, goal) {
+  const { percent } = meterFacts(a);
   const bar = el("div", "progress", el("span"));
   bar.setAttribute("aria-hidden", "true");
-  bar.firstChild.style.width = `${Math.min(100, (100 * a.saved) / a.target)}%`;
-  return [el("p", "", el("strong", "", goal.name), ": ", money(a.target), t(" עד {date}", { date: showDate(goal.deadline) })), bar,
-    el("p", "muted", t("נחסכו "), money(a.saved), t(" מתוך "), money(a.target))];
+  bar.firstChild.style.width = `${percent}%`;
+  const figure = (label, value) => el("div", "", el("span", "muted", label), el("strong", "", money(value)));
+  return [el("div", "goal-head",
+      el("p", "", el("strong", "", goal.name), el("small", "muted", money(a.target), t(" עד {date}", { date: showDate(goal.deadline) }))),
+      el("p", "goal-percent", `${percent}%`)),
+    bar,
+    el("div", "goal-figures", figure(t("נחסך עד כה"), a.saved), figure(t("נותר לחסוך"), a.remaining), figure(t("יעד כולל"), a.target))];
 }
 
 function renderAnswer(a, goal, onPlan, planFits) {
@@ -312,10 +334,13 @@ function renderAnswer(a, goal, onPlan, planFits) {
 
 function renderAlternatives(a, goal) {
   const cards = [];
+  const rows = []; // the same options as the cards, side by side
   let rejected = 0;
-  const offer = (type, title, content, choose) => {
-    if (shouldShowSuggestion(type, state.fingerprint, state.rejections, compareAgain)) cards.push(alternative(type, title, content, choose));
-    else rejected += 1;
+  const offer = (type, title, content, choose, row) => {
+    if (shouldShowSuggestion(type, state.fingerprint, state.rejections, compareAgain)) {
+      cards.push(alternative(type, title, content, choose));
+      rows.push({ title, ...row });
+    } else rejected += 1;
   };
   if (a.alt_a?.available) {
     offer("alt_a", t("א. יותר זמן"), [
@@ -323,7 +348,8 @@ function renderAlternatives(a, goal) {
       el("p", "", t("חוסכים "), money(a.alt_a.required_monthly), t(" בחודש, ונשארים "), money(a.alt_a.monthly_remainder), "."),
       el("p", "muted", t("היתרון: לא מוותרים על שום דבר בתקציב. המחיר: מגיעים ליעד מאוחר יותר.")),
     ], (button) => choosePlan(button, goal, { monthly: a.alt_a.required_monthly, deadline: a.alt_a.deadline },
-      [t("התאריך של היעד ישתנה מ-{from} ל-{to}.", { from: showDate(goal.deadline), to: showDate(a.alt_a.deadline) })]));
+      [t("התאריך של היעד ישתנה מ-{from} ל-{to}.", { from: showDate(goal.deadline), to: showDate(a.alt_a.deadline) })]),
+    { monthly: a.alt_a.required_monthly, deadline: a.alt_a.deadline, target: goal.target });
   }
   if (a.alt_b?.available) {
     offer("alt_b", t("ב. סכום יעד אחר"), [
@@ -331,14 +357,15 @@ function renderAlternatives(a, goal) {
       el("p", "", t("חוסכים "), money(a.alt_b.required_monthly), t(" בחודש, שזה כל הסכום הפנוי.")),
       el("p", "muted", t("היתרון: מגיעים בזמן. המחיר: סכום קטן יותר, ובלי מרווח להפתעות.")),
     ], (button) => choosePlan(button, goal, { monthly: a.alt_b.required_monthly, target: a.alt_b.target },
-      [t("סכום היעד ישתנה מ-"), money(goal.target), t(" ל-"), money(a.alt_b.target), "."]));
+      [t("סכום היעד ישתנה מ-"), money(goal.target), t(" ל-"), money(a.alt_b.target), "."]),
+    { monthly: a.alt_b.required_monthly, deadline: goal.deadline, target: a.alt_b.target });
   }
   if (a.alt_c?.available) {
     offer("alt_c", t("ג. התאמת הוצאות גמישות"), [
       el("p", "", t("אותו יעד ואותו תאריך, אם מפנים עוד "), el("strong", "", money(a.alt_c.reduction_needed)), t(" בחודש.")),
       el("p", "", t("יש לכם "), money(a.alt_c.flexible_total), t(" בהוצאות גמישות. אתם בוחרים מה להוריד וכמה.")),
       el("p", "muted", t("היתרון: מגיעים ליעד המלא בזמן. המחיר: פחות כסף לדברים גמישים. הוצאות חיוניות לא משתנות.")),
-    ], () => openCuts(a, goal));
+    ], () => openCuts(a, goal), { monthly: a.required_monthly, deadline: goal.deadline, target: goal.target, cut: a.alt_c.reduction_needed });
   }
   if (rejected && !cards.length) cards.push(el("p", "muted", t("דחיתם את ההצעות למצב הנוכחי. אם הנתונים ישתנו, נציג הצעות חדשות.")));
   if (!cards.length && a.alt_c) {
@@ -346,8 +373,21 @@ function renderAlternatives(a, goal) {
       t(" בחודש. אפשר לנסות תאריך רחוק יותר, סכום אחר, או לעדכן את ההכנסה וההוצאות אם משהו השתנה."))));
   }
   $("alternative-list").replaceChildren(...cards);
+  $("alternative-compare").hidden = rows.length < 2; // one option has nothing to be compared with
+  $("alternative-compare").replaceChildren(...(rows.length < 2 ? [] : [compareTable(rows)]));
   $("compare-again").hidden = !rejected;
   $("alternatives").hidden = !cards.length;
+}
+
+function compareTable(rows) {
+  const head = (scope, ...children) => Object.assign(el("th", "", ...children), { scope });
+  const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+  return el("table", "",
+    el("caption", "", t("השוואה מהירה")),
+    el("thead", "", el("tr", "", ...[t("אפשרות"), t("בחודש"), t("עד תאריך"), t("סכום היעד")].map((text) => head("col", text)))),
+    el("tbody", "", ...rows.map((row) => el("tr", "",
+      head("row", row.title, ...(row.cut ? [el("small", "", t("להוריד מהגמישות: "), money(row.cut))] : [])),
+      el("td", "", money(row.monthly)), el("td", "", shortDate(row.deadline)), el("td", "", money(row.target))))));
 }
 
 function alternative(type, title, content, choose) {
@@ -514,6 +554,23 @@ function setUpForms() {
     if (await save(button, () => store.addContribution(contribution), t("החיסכון נוסף. כל הכבוד!"),
       (text) => { $("saving-status").textContent = text; })) $("saving-dialog").close();
   });
+
+  // The goal form sits below the results on a phone, so this button goes straight to it.
+  const toGoalForm = () => {
+    $("goal-form").scrollIntoView({ block: "start" });
+    $("goal-name").focus({ preventScroll: true });
+  };
+  $("edit-goal").addEventListener("click", toGoalForm);
+
+  // Quick actions on the home page: each one opens something that already exists.
+  const go = (view, then) => {
+    addEventListener("hashchange", then, { once: true }); // runs after showView
+    location.hash = view;
+  };
+  $("qa-expense").addEventListener("click", () => openExpense(null));
+  $("qa-income").addEventListener("click", () => go("budget", () => $("income").focus()));
+  $("qa-saving").addEventListener("click", () => (state.goal ? openSaving() : go("goal", toGoalForm)));
+  $("qa-goal").addEventListener("click", () => go("goal", toGoalForm));
 
   $("cuts-cancel").addEventListener("click", () => $("cuts-dialog").close());
   $("compare-again").addEventListener("click", () => { compareAgain = true; render(); });
