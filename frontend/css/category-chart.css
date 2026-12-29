@@ -14,13 +14,12 @@
 .usage li:last-child { border-bottom: 0; }
 .usage-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .usage-text { font-size: 14px; color: var(--muted); }
-.usage li.near .usage-text { background: var(--amber-soft); color: var(--amber-ink); border-radius: 10px; padding: 6px 10px; }
-.usage li.over .usage-text { background: var(--error-soft); color: var(--error); border-radius: 10px; padding: 6px 10px; }
+.usage li.near .usage-text { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 6px 10px; }
+.usage li.over .usage-text { background: var(--amber-soft); color: var(--amber-ink); border-radius: 10px; padding: 6px 10px; }
 .usage-line { display: flex; align-items: center; gap: 10px; }
 .usage-bar { flex: 1; height: 10px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
 .usage-bar span { display: block; height: 100%; border-radius: 999px; background: #4F46E5; }
-.usage li.near .usage-bar span { background: #D97706; }
-.usage li.over .usage-bar span { background: #C62828; }
+.usage li.over .usage-bar span { background: #D97706; }
 .usage-percent { font-size: 13px; font-weight: 700; }
 
 #category-fields label { font-size: 14px; }
@@ -28,5 +27,5 @@
 .budget-name .tile { width: 30px; height: 30px; border-radius: 9px; }
 .budget-name .icon { width: 18px; height: 18px; }
 
-#home-alerts p { border-radius: 12px; padding: 10px 14px; background: var(--amber-soft); color: var(--amber-ink); font-weight: 600; }
-#home-alerts p.over { background: var(--error-soft); color: var(--error); }
+#home-alerts-list p { border-radius: 12px; padding: 10px 14px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#home-alerts-list p.over { background: var(--amber-soft); color: var(--amber-ink); }
