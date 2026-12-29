@@ -19,8 +19,16 @@ export function monthSplit(budget, today) {
 }
 
 const LABELS = { spent: t("הוצאות"), saving: t("חיסכון ליעד"), spare: t("יתרה פנויה"),
-  spareAfter: t("יתרה אחרי חיסכון"), over: t("גירעון"), overAfter: t("גירעון אחרי חיסכון") };
+  spareAfter: t("יתרה אחרי חיסכון") };
 const GAP = 0.8; // the white space between parts, in percent of the ring
+
+/** What to say when the month doesn't fit. Saving is named only when the income covers the expenses themselves. */
+export function shortfall({ income, over, parts }) {
+  const spent = parts.find((p) => p.kind === "spent").value;
+  return spent <= income
+    ? { label: t("עוד נדרש לחיסכון ליעד"), text: t("כדי לחסוך ליעד החודש צריך עוד {amount}. בואו נבדוק יחד את האפשרויות.", { amount: formatMoney(over) }) }
+    : { label: t("עוד נדרש החודש"), text: t("כדי לכסות את הכול החודש צריך עוד {amount}. בואו נבדוק יחד את האפשרויות.", { amount: formatMoney(over) }) };
+}
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -42,7 +50,7 @@ function money(agorot) {
 }
 
 export function renderMonthDonut(box, budget, today) {
-  const { income, over, parts } = monthSplit(budget, today);
+  const split = monthSplit(budget, today), { income, over, parts } = split;
   if (!income) {
     const link = el("a", "button secondary", t("הוספת הכנסה"));
     link.href = "#budget";
@@ -65,7 +73,7 @@ export function renderMonthDonut(box, budget, today) {
     start += size;
   }
 
-  // When expenses and saving don't fit, a red arc marks the part above the income, and the last row is the deficit.
+  // When expenses and saving don't fit, an amber arc marks the part above the income, and the last row says how much more is needed.
   if (over) {
     const length = (100 * over) / (income + over);
     ring.append(svg("circle", { cx: 50, cy: 50, r: 48.5, class: "over-arc", pathLength: 100,
@@ -75,12 +83,12 @@ export function renderMonthDonut(box, budget, today) {
   const rows = parts.map((part) => {
     if (part.kind !== "spare") return { ...part, label: LABELS[part.kind] };
     if (!over) return { ...part, label: saving ? LABELS.spareAfter : LABELS.spare };
-    return { kind: "over", value: over, percent: Math.round((100 * over) / income), label: saving ? LABELS.overAfter : LABELS.over };
+    return { kind: "over", value: over, percent: Math.round((100 * over) / income), label: shortfall(split).label };
   });
   const legend = el("ul", "donut-legend", ...rows.map(({ kind, value, percent, label }) =>
     el("li", kind, el("span", "name", label), el("strong", "", money(value)), el("span", "muted", `${percent}%`))));
   const chart = el("div", "donut", ring, el("div", "donut-center", el("strong", "", money(income)), el("span", "muted", t("הכנסות"))));
   const lines = [el("div", "donut-row", chart, legend)];
-  if (over) lines.push(el("p", "donut-over", t("ההוצאות והחיסכון ליעד גבוהים מההכנסה ב-"), money(over)));
+  if (over) lines.push(el("p", "donut-over", shortfall(split).text));
   box.replaceChildren(...lines);
 }
