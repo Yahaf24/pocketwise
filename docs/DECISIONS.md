@@ -187,3 +187,11 @@ Built 29 Dec 2026. Checking a price and keeping a wish change nothing in the bud
 - Estimated date: missing / (balance - what all goals ask), in months. None when nothing is left over.
 - A purchase is recorded only after confirmation, as a one-time expense with the id of the check or the wish, so it is recorded once. A goal made for it has the same id: that part is not taken from the free money again, and the goal moves to the archive.
 - The alert is shown inside the app (no push or email, rule 8). Pictures are shrunk to at most 24,000 characters.
+## D25 (Proposed): PocketWise Assistant
+
+Built 30 Dec 2026. A chat screen that answers from the user's own data with the app's existing calculations.
+- No AI service, no network and no cost; nothing is sent anywhere and the conversation is not saved.
+- It only reads. A change is made on the budget, goal or wishlist screen, by the user.
+- Typed questions are matched to the ready ones by words; other questions get an honest "I can't answer that yet".
+- Saving ideas touch flexible expenses only (rule 3); the example cut is 20%. A rejected suggestion stays hidden (D5).
+- Connecting an external AI later needs the team's approval of cost and privacy first.
