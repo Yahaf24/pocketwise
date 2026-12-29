@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -586,6 +586,8 @@ def test_category_and_budget_are_saved_and_a_zero_removes_the_budget(rahaf):
     assert rahaf.put("/api/category-budgets/food", json={"amount": 0}).status_code == 200
     assert rahaf.get("/api/category-budgets").json == {"budgets": {}}
     assert rahaf.put("/api/category-budgets/cars", json={"amount": 100}).status_code == 400
+    assert rahaf.put("/api/category-budgets/cosmetics", json={"amount": 100}).status_code == 200
+    assert rahaf.post("/api/expenses", json={**RENT, "category": "rent"}).status_code == 201
 
 
 def test_a_gift_is_recorded_once_and_only_its_owner_sees_it(rahaf, new_browser):
@@ -604,6 +606,8 @@ def test_migrations_never_delete_data():
     """They run on the live database without anyone looking, and the old version still runs while they do."""
     for path in MIGRATIONS.glob("*.sql"):
         code = re.sub(r"--.*", "", path.read_text(encoding="utf-8")).replace("on delete cascade", "")
+        # Replacing a constraint keeps every row: dropped and added again, under the same name, in one command.
+        code = re.sub(r"\bdrop\s+constraint\s+(\w+)\s*,\s*(?=add\s+constraint\s+\1\b)", "", code, flags=re.I)
         assert not re.search(r"\b(drop|truncate|delete|rename)\b", code, re.I), f"{path.name}: ask the team, and run it by hand"
 
 

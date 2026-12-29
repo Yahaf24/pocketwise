@@ -1,10 +1,40 @@
-// Planned budget against actual spending in each category (D19).
+// Expense categories (D19): their names, colours and icons, and the planned budget of each against what is spent.
 
 import { t } from "./i18n.js";
 import { formatMoney } from "./engine.js";
 
-export const CATEGORIES = [["food", t("אוכל")], ["transport", t("תחבורה")], ["clothes", t("ביגוד")], ["fun", t("בילויים")],
-  ["subscriptions", t("מנויים")], ["other", t("אחר")]];
+/**
+ * [id, name, colour]. The id is what is saved, so it never changes; the icon is img/icons.svg#cat-<id>.
+ * The same ids are listed in storage.js and backend/app/budget.py.
+ */
+export const CATEGORIES = [
+  ["food", t("מזון וקניות בסופר"), "#D9603B"],
+  ["restaurants", t("מסעדות ובתי קפה"), "#C2410C"],
+  ["rent", t("שכר דירה"), "#4F46E5"],
+  ["utilities", t("חשמל, מים וחשבונות"), "#CA8A04"],
+  ["home", t("קניות לבית"), "#92684B"],
+  ["transport", t("תחבורה ודלק"), "#2563EB"],
+  ["tuition", t("שכר לימוד"), "#4338CA"],
+  ["supplies", t("ציוד לימודי"), "#0891B2"],
+  ["health", t("בריאות ותרופות"), "#DC2626"],
+  ["sport", t("ספורט וכושר"), "#16A34A"],
+  ["clothes", t("ביגוד והנעלה"), "#DB2777"],
+  ["jewelry", t("תכשיטים ואביזרים"), "#A855F7"],
+  ["cosmetics", t("קוסמטיקה ואיפור"), "#E11D48"],
+  ["perfume", t("בשמים"), "#9333EA"],
+  ["care", t("טיפוח אישי"), "#0D9488"],
+  ["salon", t("מספרות וטיפולי יופי"), "#C026D3"],
+  ["fun", t("בילויים"), "#D97706"],
+  ["events", t("אירועים וחגיגות"), "#EA580C"],
+  ["travel", t("חופשות וטיולים"), "#0284C7"],
+  ["subscriptions", t("מנויים"), "#059669"],
+  ["electronics", t("אלקטרוניקה וטכנולוגיה"), "#475569"],
+  ["presents", t("מתנות"), "#BE185D"],
+  ["donations", t("תרומות"), "#E0455E"],
+  ["pets", t("חיות מחמד"), "#A16207"],
+  ["unexpected", t("הוצאות בלתי צפויות"), "#B45309"],
+  ["other", t("אחר"), "#6B7280"],
+];
 const NEAR = 0.9; // from 90% of the budget it is "close to the limit"
 
 /**
@@ -12,15 +42,13 @@ const NEAR = 0.9; // from 90% of the budget it is "close to the limit"
  * status: "none" (no budget set), "ok", "near" or "over".
  */
 export function categoryRows(expenses, budgets) {
-  return CATEGORIES.map(([id, label]) => {
+  return CATEGORIES.map(([id, label, colour]) => {
     const actual = expenses.filter((e) => (e.category ?? "other") === id).reduce((sum, e) => sum + e.amount, 0);
     const planned = budgets[id] > 0 ? budgets[id] : null;
     const status = planned === null ? "none" : actual > planned ? "over" : actual >= NEAR * planned ? "near" : "ok";
-    return { id, label, actual, planned, left: planned === null ? null : planned - actual, status };
+    return { id, label, colour, actual, planned, left: planned === null ? null : planned - actual, status };
   }).filter((row) => row.actual || row.planned);
 }
-
-const MARKS = { near: "⚠", over: "⛔" };
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -29,8 +57,22 @@ function el(tag, className, ...children) {
   return node;
 }
 
+/** The round coloured icon of a category. */
+export function categoryTile(id) {
+  const [known, , colour] = CATEGORIES.find((c) => c[0] === id) ?? CATEGORIES.at(-1);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `img/icons.svg#cat-${known}`);
+  svg.append(use);
+  const tile = el("span", "tile cat", svg);
+  tile.style.setProperty("--c", colour);
+  return tile;
+}
+
 /** "Food: planned ₪1,200, spent ₪950, ₪250 left". */
-function sentence({ label, planned, actual, left, status }) {
+export function sentence({ label, planned, actual, left, status }) {
   if (status === "none") return t("{name}: הוצאתם {actual}. לא הוגדר תקציב.", { name: label, actual: formatMoney(actual) });
   const values = { name: label, planned: formatMoney(planned), actual: formatMoney(actual), left: formatMoney(Math.abs(left)) };
   if (status === "over") return t("⛔ {name}: מתוכנן {planned}, בפועל {actual}. חריגה של {left}.", values);
@@ -38,43 +80,25 @@ function sentence({ label, planned, actual, left, status }) {
   return t("{name}: מתוכנן {planned}, בפועל {actual}. נשאר {left}.", values);
 }
 
-/** A round number above the biggest amount, for the top of the scale. */
-function scaleTop(max) {
-  const step = 10 ** Math.floor(Math.log10(max || 1));
-  return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((n) => n * step).find((n) => n >= max);
-}
-
+/** One line per category: icon, name, amounts and, when there is a budget, how much of it is used. */
 export function renderCategoryChart(box, rows) {
   if (!rows.length) {
     box.replaceChildren(el("p", "muted", t("עוד אין הוצאות או תקציב להציג.")));
     return;
   }
-  const top = scaleTop(Math.max(...rows.flatMap((r) => [r.actual, r.planned ?? 0])));
-  const detail = el("p", "chart-detail", t("לחצו על קטגוריה כדי לראות כמה נשאר."));
-  detail.setAttribute("aria-live", "polite");
-  const bar = (className, value) => {
-    const node = el("span", className);
-    node.style.height = `${(100 * value) / top}%`;
-    return node;
-  };
-  const groups = rows.map((row) => {
-    const group = el("button", `chart-group ${row.status}`,
-      el("span", "chart-bars", bar("planned", row.planned ?? 0), bar("actual", row.actual)),
-      el("span", "chart-name", `${MARKS[row.status] ?? ""} ${row.label}`.trim()),
-      el("span", "chart-none", row.status === "none" ? t("בלי תקציב") : ""));
-    group.type = "button";
-    group.title = sentence(row);
-    group.setAttribute("aria-label", sentence(row));
-    const show = () => { detail.textContent = sentence(row); detail.className = `chart-detail ${row.status}`; };
-    for (const event of ["click", "mouseenter", "focus"]) group.addEventListener(event, show);
-    return group;
-  });
-  const axis = el("div", "chart-axis", ...[1, 0.5, 0].map((part) => el("bdi", "", formatMoney(top * part))));
-  const alerts = rows.filter((r) => r.status === "near" || r.status === "over")
-    .map((r) => el("p", `chart-alert ${r.status}`, sentence(r)));
-  const key = (className, label) => el("li", className, label);
-  box.replaceChildren(el("div", "chart", axis, el("div", "chart-groups", ...groups)),
-    el("ul", "chart-legend", key("planned", t("תקציב מתוכנן")), key("actual", t("הוצאות בפועל")),
-      key("near", t("⚠ קרוב לתקרה")), key("over", t("⛔ חריגה"))),
-    detail, ...alerts);
+  box.replaceChildren(el("ul", "usage", ...rows.map((row) => {
+    const body = el("div", "usage-body", el("strong", "", row.label), el("span", "usage-text", sentence(row)));
+    if (row.planned) {
+      const percent = Math.floor((100 * row.actual) / row.planned);
+      const bar = el("div", "usage-bar", el("span"));
+      bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-label", row.label);
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", "100");
+      bar.setAttribute("aria-valuenow", String(Math.min(100, percent)));
+      bar.firstChild.style.width = `${Math.min(100, percent)}%`;
+      body.append(el("div", "usage-line", bar, el("bdi", "usage-percent", `${percent}%`)));
+    }
+    return el("li", row.status, categoryTile(row.id), body);
+  })));
 }
