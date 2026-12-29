@@ -282,7 +282,7 @@
           <div id="report-chart" class="trend"></div>
           <ul class="trend-legend"><li class="spent">הוצאות חד-פעמיות</li><li class="saved">חיסכון</li></ul>
           <div id="report-chart-detail"></div>
-          <p class="muted">להוצאות החודשיות ולהכנסות אין עדיין היסטוריה, ולכן הן לא מושוות. החודש הנוכחי עוד לא הסתיים.</p>
+          <p class="muted">התרשים כולל הוצאות חד-פעמיות וחיסכון. ההכנסות וההוצאות הקבועות מופיעות בהיסטוריה החודשית. החודש הנוכחי עוד לא הסתיים.</p>
         </section>
       </div>
       <div>
@@ -301,6 +301,12 @@
         </section>
       </div>
     </div>
+    <section class="card">
+      <h2>היסטוריה חודשית</h2>
+      <p class="muted">ההכנסות וההוצאות כפי שנשמרו בכל חודש. שינוי היום לא משנה חודשים קודמים.</p>
+      <p id="report-history-empty" class="muted">ההיסטוריה תתחיל להישמר אחרי שתוסיפו הכנסה או הוצאה.</p>
+      <ul id="report-history" class="report-history"></ul>
+    </section>
   </section>
 
   <section id="view-settings" class="view" hidden>

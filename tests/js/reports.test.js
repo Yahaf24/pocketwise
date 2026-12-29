@@ -1,7 +1,7 @@
 // The calculations of the reports screen (D21). Run: node --test "tests/js/*.test.js"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
+import { monthHistory, byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
   from "../../frontend/js/reports-data.js";
 import { shekels, toCsv } from "../../frontend/js/reports-export.js";
 
@@ -65,4 +65,11 @@ test("insights come only from what was recorded", () => {
 test("the Excel file: exact amounts, quoted text, and typed text is never a formula", () => {
   assert.deepEqual([shekels(5), shekels(12345), shekels(100000000)], ["0.05", "123.45", "1000000.00"]);
   assert.equal(toCsv([["a,b", 'say "hi"', "=1+1", "@x", "שם"]]), '\uFEFF"a,b","say ""hi""",\'=1+1,\'@x,שם\r\n');
+});
+test("month history: fixed and one-time apart, quiet months carried, nothing before the first record", () => {
+  const history = [{ month: "2026-10", income: 1000, expenses: [{ amount: 300 }] }, { month: "2026-12", income: 2000, expenses: [] }];
+  const list = monthHistory(history, [{ date: "2026-11-05", amount: 50 }], "2026-12-29");
+  assert.deepEqual(list.map((m) => [m.month, m.income, m.fixed, m.once, m.spent, m.recorded]),
+    [["2026-12", 2000, 0, 0, 0, true], ["2026-11", 1000, 300, 50, 350, false], ["2026-10", 1000, 300, 0, 300, true]]);
+  assert.deepEqual(monthHistory([], [], "2026-12-29"), []);
 });

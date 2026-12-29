@@ -5,6 +5,7 @@ from datetime import date
 from uuid import UUID
 
 from flask import Blueprint, jsonify
+from psycopg.types.json import Jsonb
 
 from pocketwise_engine.validation import KINDS, MAX_AMOUNT_AGOROT, ValidationError, parse_date, parse_name
 
@@ -169,6 +170,46 @@ def _save_goal(conn, user: dict, goal: dict) -> None:
                  " deadline = excluded.deadline", (user["id"], *goal.values()))
 
 
+# The month as it is in Israel, where the users are; the server's own clock is UTC.
+THIS_MONTH = "date_trunc('month', now() at time zone 'Asia/Jerusalem')::date"
+
+
+def _record_month(conn, user: dict) -> None:
+    """Keep this month's income and monthly expenses as they are now (D22). Earlier months are never touched.
+    Someone who has not entered anything yet gets no record."""
+    conn.execute(
+        "insert into monthly_history (user_id, month, income_agorot, expenses)"
+        f" select %(id)s, {THIS_MONTH},"
+        " coalesce((select monthly_income_agorot from budgets where user_id = %(id)s), 0),"
+        " coalesce((select jsonb_agg(jsonb_build_object('name', name, 'amount', amount_agorot, 'kind', kind,"
+        " 'category', category) order by created_at, id) from expenses where user_id = %(id)s), '[]')"
+        " where exists (select 1 from expenses where user_id = %(id)s)"
+        " or exists (select 1 from budgets where user_id = %(id)s and monthly_income_agorot > 0)"
+        " or exists (select 1 from monthly_history where user_id = %(id)s)"
+        " on conflict (user_id, month) do update set income_agorot = excluded.income_agorot, expenses = excluded.expenses",
+        {"id": user["id"]})
+
+
+def _past_month(body: dict) -> tuple[date, int, list[dict]]:
+    """A month of a guest's history, to be copied into the account."""
+    month = body.get("month")
+    if not isinstance(month, str) or not re.fullmatch(r"\d{4}-\d{2}", month):
+        raise ValidationError("month", "YYYY-MM")
+    expenses = [dict(zip(("name", "amount", "kind", "category"), _expense(e))) for e in _list(body, "expenses")]
+    return parse_date(f"{month}-01", "month"), _agorot(body, "income"), expenses
+
+
+@bp.get("/history")
+def list_history():
+    with connect() as conn:
+        user = require_user(conn)
+        _record_month(conn, user)  # so data entered before this table existed is kept from now on
+        rows = conn.execute("select month, income_agorot, expenses from monthly_history where user_id = %s order by month",
+                            (user["id"],)).fetchall()
+    return jsonify(history=[{"month": r["month"].strftime("%Y-%m"), "income": r["income_agorot"], "expenses": r["expenses"]}
+                            for r in rows])
+
+
 @bp.get("/income")
 def get_income():
     with connect() as conn:
@@ -183,6 +224,7 @@ def set_income():
         user = require_user(conn)
         income = _agorot(json_body(), "income")
         _save_income(conn, user, income)
+        _record_month(conn, user)
     return jsonify(income=income)
 
 
@@ -201,6 +243,7 @@ def add_expense():
         row = conn.execute("insert into expenses (user_id, name, amount_agorot, kind, category) values (%s, %s, %s, %s, %s)"
                            " returning id, name, amount_agorot as amount, kind, category",
                            (user["id"], *_expense(json_body()))).fetchone()
+        _record_month(conn, user)
     return jsonify(expense=row), 201
 
 
@@ -211,6 +254,8 @@ def update_expense(expense_id: UUID):
         row = conn.execute("update expenses set name = %s, amount_agorot = %s, kind = %s, category = %s where id = %s and user_id = %s"
                            " returning id, name, amount_agorot as amount, kind, category",
                            (*_expense(json_body()), expense_id, user["id"])).fetchone()
+        if row:
+            _record_month(conn, user)
     if not row:
         raise ApiError(404, "not_found")
     return jsonify(expense=row)
@@ -219,8 +264,11 @@ def update_expense(expense_id: UUID):
 @bp.delete("/expenses/<uuid:expense_id>")
 def remove_expense(expense_id: UUID):
     with connect() as conn:
-        removed = conn.execute("delete from expenses where id = %s and user_id = %s",
-                               (expense_id, require_user(conn)["id"])).rowcount
+        user = require_user(conn)
+        _record_month(conn, user)  # a first record must still include the expense being removed
+        removed = conn.execute("delete from expenses where id = %s and user_id = %s", (expense_id, user["id"])).rowcount
+        if removed:
+            _record_month(conn, user)
     if not removed:
         raise ApiError(404, "not_found")
     return jsonify(ok=True)
@@ -371,6 +419,7 @@ def confirm_plan():
                                 (after, expense_id, user["id"], before)).rowcount:
                 raise ApiError(409, "expenses_changed")
         _save_plan(conn, user, plan)
+        _record_month(conn, user)
     return jsonify(plan={"monthly": plan[0], "start": plan[1].isoformat()})
 
 
@@ -419,6 +468,7 @@ def import_budget():
         budgets = [(_category(category), _agorot(budgets, category)) for category in budgets]
         gifts = [_gift(g) for g in _list(body, "gifts")]
         settings = [_category_setting(c) for c in _list(body, "categories")]
+        history = [_past_month(m) for m in _list(body, "history")]
         if goal is None and (contributions or plan or rejections):
             raise ValidationError("goal", "savings and plans need a goal")
         conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two copies at once wait in line
@@ -455,4 +505,9 @@ def import_budget():
             _save_plan(conn, user, plan)
         for rejection in rejections:
             _save_rejection(conn, user, rejection)
+        for month, month_income, month_expenses in history:  # only months that are over; this month comes from the data
+            conn.execute("insert into monthly_history (user_id, month, income_agorot, expenses)"
+                         f" select %s, %s::date, %s, %s where %s::date < {THIS_MONTH} on conflict (user_id, month) do nothing",
+                         (user["id"], month, month_income, Jsonb(month_expenses), month))
+        _record_month(conn, user)
     return jsonify(ok=True), 201

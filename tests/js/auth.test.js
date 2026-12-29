@@ -307,3 +307,18 @@ test("a guest's own categories are copied to the account", async () => {
   await createAccountStore(api).importBudget(await guest.exportAll());
   assert.deepEqual(api.calls[0][2].categories, [own]);
 });
+test("each month keeps what income and fixed expenses were, and only past months are copied", async () => {
+  let today = new Date(2020, 0, 15);
+  const guest = createGuestStore(memoryStorage(), () => today);
+  assert.deepEqual(await guest.listHistory(), []);
+  await guest.setIncome(400000);
+  const rent = await guest.addExpense({ name: "Rent", amount: 220000, kind: "essential" });
+  today = new Date(2020, 2, 3);
+  await guest.removeExpense(rent.id);
+  await guest.setIncome(500000);
+  const spent = { name: "Rent", amount: 220000, kind: "essential", category: "other" };
+  assert.deepEqual(await guest.listHistory(), [{ month: "2020-01", income: 400000, expenses: [spent] }, { month: "2020-03", income: 500000, expenses: [] }]);
+  const api = fakeApi({ "POST import": [201, { ok: true }] });
+  await createAccountStore(api).importBudget(await guest.exportAll());
+  assert.deepEqual(api.calls[0][2].history.map((m) => m.month), ["2020-01", "2020-03"]);
+});

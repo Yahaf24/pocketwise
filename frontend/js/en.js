@@ -554,4 +554,13 @@ export const EN = {
   "שם הקטגוריה": "Category name",
   "צבע": "Colour",
   "הקטגוריות שיצרתם או שיניתם: השם, הצבע והאייקון.": "The categories you created or changed: name, colour and icon.",
+  "ההוצאות הקבועות של החודש": "This month's fixed expenses",
+  "לא נרשם שינוי בחודש הזה, לכן מוצגים הנתונים מהעדכון האחרון לפניו.": "Nothing changed this month, so the last update before it is shown.",
+  "הוצאות קבועות": "Fixed expenses",
+  "עוד אין היסטוריה של החודש הקודם להשוואת ההכנסות וסך ההוצאות.": "There is no record of last month yet, so income and total expenses can't be compared.",
+  "התרשים כולל הוצאות חד-פעמיות וחיסכון. ההכנסות וההוצאות הקבועות מופיעות בהיסטוריה החודשית. החודש הנוכחי עוד לא הסתיים.": "The chart holds one-time expenses and savings. Income and fixed expenses are in the monthly history. This month is not over yet.",
+  "היסטוריה חודשית": "Monthly history",
+  "ההכנסות וההוצאות כפי שנשמרו בכל חודש. שינוי היום לא משנה חודשים קודמים.": "Income and expenses as saved in each month. A change today does not change earlier months.",
+  "ההיסטוריה תתחיל להישמר אחרי שתוסיפו הכנסה או הוצאה.": "The history starts after you add income or an expense.",
+  "היסטוריה חודשית: ההכנסה וההוצאות הקבועות בכל חודש. שינוי או מחיקה של הוצאה לא משנים חודשים קודמים.": "Monthly history: income and fixed expenses of each month. Editing or deleting an expense does not change earlier months.",
 };

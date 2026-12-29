@@ -77,6 +77,25 @@ export function monthSeries(oneTime, contributions, today, count = 6) {
   });
 }
 
+/**
+ * Month by month from the first record, newest first (D22). A month without its own record had no change, so it
+ * carries the one before it (`recorded` is false). Months before the first record are not listed at all.
+ */
+export function monthHistory(history, oneTime, today, count = 12) {
+  const records = [...history].sort((a, b) => a.month.localeCompare(b.month));
+  if (!records.length) return [];
+  const [y, m] = parts(today), list = [];
+  for (let back = 0; back < count; back += 1) {
+    const range = periodRange("month", iso(utc(y, m - back, 1))), month = range.from.slice(0, 7);
+    const record = records.findLast((r) => r.month <= month);
+    if (!record) break;
+    const fixed = total(record.expenses), once = total(inRange(oneTime, range));
+    list.push({ month, ...range, income: record.income, expenses: record.expenses, fixed, once, spent: fixed + once,
+      recorded: record.month === month });
+  }
+  return list;
+}
+
 /** Categories whose spending went up or down, the biggest change first. Empty without earlier records. */
 export function categoryChanges(now, before) {
   if (!before.length) return [];

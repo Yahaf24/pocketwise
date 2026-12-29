@@ -3,7 +3,7 @@
 import { t, locale } from "./i18n.js";
 import { formatMoney, parseAmount } from "./engine.js";
 import { CATEGORIES, categoryName, categoryTile } from "./category-chart.js";
-import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary,
+import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthHistory, monthSeries, monthSpending, monthSummary,
   periodRange, previousRange, total }
   from "./reports-data.js";
 
@@ -106,6 +106,27 @@ function renderTrends({ expenses, gifts: oneTime, contributions, plan, categoryB
     : [el("li", "muted", t("עוד אין מספיק נתונים לתובנות. אחרי שתוסיפו הוצאות או חיסכון הן יופיעו כאן."))]));
 }
 
+/** Each recorded month: income, fixed expenses, one-time expenses and their sum, with the fixed ones on request. */
+function renderHistory(months) {
+  $("report-history-empty").hidden = months.length > 0;
+  // Which months were open stays as it was when the report is drawn again.
+  const open = new Set([...$("report-history").querySelectorAll("details[open]")].map((d) => d.dataset.month));
+  $("report-history").replaceChildren(...months.map((m) => {
+    const name = new Date(`${m.from}T00:00:00Z`).toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+    const details = el("details", "", el("summary", "", t("ההוצאות הקבועות של החודש")),
+      el("ul", "expenses", ...(m.expenses.length ? m.expenses.map((e) => el("li", "", categoryTile(e.category),
+        el("span", "name", e.name, el("small", "", categoryName(e.category))), money(e.amount)))
+        : [el("li", "muted", t("לא נמצאו הוצאות."))])));
+    details.dataset.month = m.month;
+    details.open = open.has(m.month);
+    return el("li", "", el("h3", "", name),
+      ...(m.recorded ? [] : [el("p", "muted", t("לא נרשם שינוי בחודש הזה, לכן מוצגים הנתונים מהעדכון האחרון לפניו."))]),
+      el("dl", "", ...pairs([[t("הכנסות"), money(m.income)], [t("הוצאות קבועות"), money(m.fixed)],
+        [t("הוצאות חד-פעמיות"), money(m.once)], [t("סך ההוצאות"), money(m.spent)]])),
+      details);
+  }));
+}
+
 export function setUpReports(getState, today) {
   let shown = null; // what the report holds now, for the Excel file
 
@@ -122,7 +143,9 @@ export function setUpReports(getState, today) {
     $("report-category").replaceChildren(new Option(t("כל הקטגוריות"), ""), ...CATEGORIES.map(([id, label]) => new Option(label, id)));
     $("report-category").value = chosen;
     renderTrends(getState(), today());
-    const { income, expenses, gifts: oneTime, contributions, plan } = getState();
+    const { income, expenses, gifts: oneTime, contributions, plan, history = [] } = getState();
+    const months = monthHistory(history, oneTime, today());
+    renderHistory(months);
     const range = period(), { kind, from, to } = range;
     $("report-custom").hidden = kind !== "custom";
     const valid = Boolean(from && to && from <= to);
@@ -145,6 +168,11 @@ export function setUpReports(getState, today) {
     $("report-compare").replaceChildren(
       comparison(t("הוצאות חד-פעמיות"), once, inRange(oneTime, before)),
       comparison(t("חיסכון"), saved, inRange(contributions, before)),
+      // Income and everything spent can be compared once the month before has a record.
+      ...(!isMonth ? [] : months.length > 1
+        ? [comparison(t("הכנסות"), [{ amount: income }], [{ amount: months[1].income }]),
+          comparison(t("סך ההוצאות"), items, [{ amount: months[1].spent }])]
+        : [el("p", "muted", t("עוד אין היסטוריה של החודש הקודם להשוואת ההכנסות וסך ההוצאות."))]),
       ...(to > today() ? [el("p", "muted", t("התקופה הנוכחית עוד לא הסתיימה."))] : []));
 
     $("report-month").hidden = !isMonth;
