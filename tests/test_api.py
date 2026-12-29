@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -648,3 +648,55 @@ def test_own_categories_are_saved_changed_and_private(rahaf, new_browser):
     assert rahaf.put("/api/categories/cars", json=setting).status_code == 400
     stranger = new_browser()
     assert stranger.get("/api/categories").status_code == 401
+
+def test_each_month_keeps_its_own_income_and_expenses(rahaf, sql, new_browser):
+    assert rahaf.get("/api/history").json == {"history": []}, "nothing entered, nothing recorded"
+    assert rahaf.put("/api/income", json={"income": 400000}).status_code == 200
+    added = rahaf.post("/api/expenses", json=RENT).json["expense"]
+    now = rahaf.get("/api/history").json["history"]
+    assert [(m["income"], [e["amount"] for e in m["expenses"]]) for m in now] == [(400000, [220000])]
+    # Pretend that record is from an earlier month, then change everything.
+    sql("update monthly_history set month = date '2020-01-01'")
+    assert rahaf.put("/api/income", json={"income": 500000}).status_code == 200
+    assert rahaf.delete(f"/api/expenses/{added['id']}", json={}).status_code == 200
+    old, new = rahaf.get("/api/history").json["history"]
+    assert (old["month"], old["income"], old["expenses"]) == ("2020-01", 400000, [{**RENT, "category": "other"}])
+    assert (new["income"], new["expenses"]) == (500000, [])
+    assert new_browser().get("/api/history").status_code == 401
+
+
+def test_data_from_before_the_history_is_recorded_on_first_look(rahaf, sql):
+    rahaf.put("/api/income", json={"income": 300000})
+    sql("delete from monthly_history")
+    assert [m["income"] for m in rahaf.get("/api/history").json["history"]] == [300000]
+
+
+def test_a_guests_earlier_months_are_copied(rahaf):
+    past = {"month": "2020-01", "income": 100000, "expenses": [{**RENT, "category": "rent"}]}
+    future = {"month": "2999-01", "income": 1, "expenses": []}
+    body = {"income": 200000, "expenses": [], "history": [past, future]}
+    assert rahaf.post("/api/import", json=body).status_code == 201
+    first, current = rahaf.get("/api/history").json["history"]
+    assert first == past and current["income"] == 200000
+
+def test_correcting_a_past_month_changes_only_that_month(rahaf, sql, new_browser):
+    rahaf.put("/api/income", json={"income": 400000})
+    rahaf.post("/api/expenses", json=RENT)
+    sql("update monthly_history set month = date '2020-01-01'")
+    gift = {"id": "22222222-2222-4222-8222-222222222222", "name": "Shoes", "amount": 100, "date": "2020-01-10"}
+    other = {**gift, "id": "33333333-3333-4333-8333-333333333333", "date": "2020-02-10"}
+    for g in (gift, other):
+        assert rahaf.post("/api/gifts", json=g).status_code == 201
+    fix = {"income": 350000, "expenses": [], "oneTime": [{**gift, "amount": 90, "category": "clothes", "kind": "flexible"}]}
+    assert rahaf.put("/api/history/2020-01", json=fix).status_code == 200
+    first, second, current = rahaf.get("/api/history").json["history"]
+    assert (first["month"], first["income"], first["expenses"]) == ("2020-01", 350000, [])
+    assert (second["month"], second["income"], len(second["expenses"])) == ("2020-02", 400000, 1), "the next month stays"
+    assert current["income"] == 400000 and rahaf.get("/api/income").json == {"income": 400000}
+    assert [g["amount"] for g in rahaf.get("/api/gifts").json["gifts"]] == [90, 100]
+    # An expense from another month is not removed through this one.
+    assert rahaf.put("/api/history/2020-01", json={**fix, "oneTime": [], "removed": [other["id"], gift["id"]]}).status_code == 200
+    assert [g["id"] for g in rahaf.get("/api/gifts").json["gifts"]] == [other["id"]]
+    for month in (current["month"], "2019-12", "2999-01", "nonsense"):
+        assert rahaf.put(f"/api/history/{month}", json=fix).status_code == 400
+    assert new_browser().put("/api/history/2020-01", json=fix).status_code == 401

@@ -77,29 +77,79 @@ export function monthSeries(oneTime, contributions, today, count = 6) {
   });
 }
 
-/** Categories whose spending went up or down, the biggest change first. Empty without earlier records. */
-export function categoryChanges(now, before) {
-  if (!before.length) return [];
+/**
+ * Month by month from the first record, newest first (D22). A month without its own record had no change, so it
+ * carries the one before it (`recorded` is false). Months before the first record are not listed at all.
+ */
+export function monthHistory(history, oneTime, today, count = 12) {
+  const records = [...history].sort((a, b) => a.month.localeCompare(b.month));
+  if (!records.length) return [];
+  const [y, m] = parts(today), list = [];
+  for (let back = 0; back < count; back += 1) {
+    const range = periodRange("month", iso(utc(y, m - back, 1))), month = range.from.slice(0, 7);
+    const record = records.findLast((r) => r.month <= month);
+    if (!record) break;
+    const fixed = total(record.expenses), once = total(inRange(oneTime, range));
+    list.push({ month, ...range, income: record.income, expenses: record.expenses, fixed, once, spent: fixed + once,
+      recorded: record.month === month });
+  }
+  return list;
+}
+
+/** Everything spent in a month of the history: its fixed expenses and its dated ones. */
+export const spendingOf = (month, oneTime) =>
+  [...month.expenses.map((e) => ({ ...e, month: month.month })), ...inRange(oneTime, month)];
+
+/**
+ * What a report of this period holds. Fixed expenses have no date: the current month takes them as they are now,
+ * a past month and a year take them from the history (D22), and a week or a date range holds dated ones only.
+ */
+export function periodItems(kind, range, { expenses, oneTime }, months, today) {
+  if (kind === "month") {
+    if (range.from === periodRange("month", today).from) return monthSpending(expenses, oneTime, today);
+    const record = months.find((m) => m.from === range.from);
+    return record ? spendingOf(record, oneTime) : inRange(oneTime, range);
+  }
+  if (kind !== "year") return inRange(oneTime, range);
+  const fixed = months.filter((m) => m.from >= range.from && m.to <= range.to)
+    .flatMap((m) => m.expenses.map((e) => ({ ...e, month: m.month })));
+  return [...fixed, ...inRange(oneTime, range)];
+}
+
+/** The chart months with what the history adds: income and everything spent. `once` stays the dated ones. */
+export const mergeHistory = (series, months) => series.map((m) => {
+  const record = months.find((r) => r.from === m.from);
+  return { ...m, once: m.spent, spent: record ? record.spent : m.spent, income: record ? record.income : null, full: Boolean(record) };
+});
+
+/** Each category of either list with both amounts, the biggest change first. */
+export function compareCategories(now, before) {
   const amounts = (items) => new Map(byCategory(items).map((group) => [group.id, group.amount]));
   const a = amounts(now), b = amounts(before);
   return [...new Set([...a.keys(), ...b.keys()])].map((id) => {
     const current = a.get(id) ?? 0, earlier = b.get(id) ?? 0, diff = current - earlier;
-    return { id, diff, percent: earlier ? Math.round((100 * diff) / earlier) : null };
-  }).filter((row) => row.diff).sort((x, y2) => Math.abs(y2.diff) - Math.abs(x.diff));
+    return { id, now: current, before: earlier, diff, percent: earlier ? Math.round((100 * diff) / earlier) : null };
+  }).sort((x, y2) => Math.abs(y2.diff) - Math.abs(x.diff));
 }
 
+/** Categories whose spending went up or down, the biggest change first. Empty without earlier records. */
+export const categoryChanges = (now, before) => (before.length
+  ? compareCategories(now, before).filter((row) => row.diff).map(({ id, diff, percent }) => ({ id, diff, percent })) : []);
+
 /** What can be said about this month from what was recorded. Each item is { type, id?, amount?, percent? }. */
-export function insights({ expenses, oneTime, contributions, plan, budgets }, today) {
+export function insights({ expenses, oneTime, contributions, plan, budgets, lastMonth }, today) {
   const range = periodRange("month", today), before = previousRange("month", range);
   const items = monthSpending(expenses, oneTime, today), spent = total(items);
   const saved = total(inRange(contributions, range));
   const list = [];
   if (plan) list.push(saved >= plan.monthly ? { type: "planReached", amount: saved } : { type: "planLeft", amount: plan.monthly - saved });
   else if (saved) list.push({ type: "saved", amount: saved });
-  const compared = change(inRange(oneTime, range), inRange(oneTime, before));
-  if (compared?.diff < 0) list.push({ type: "spentLess", amount: -compared.diff });
-  const rise = categoryChanges(inRange(oneTime, range), inRange(oneTime, before)).find((row) => row.diff > 0);
-  if (rise) list.push({ type: "rise", id: rise.id, amount: rise.diff });
+  // With last month in the history, everything spent is compared; without it, only the dated expenses.
+  const [current, earlier] = lastMonth ? [items, lastMonth] : [inRange(oneTime, range), inRange(oneTime, before)];
+  const compared = change(current, earlier), all = lastMonth ? "All" : "";
+  if (compared?.diff < 0) list.push({ type: `spentLess${all}`, amount: -compared.diff });
+  const rise = categoryChanges(current, earlier).find((row) => row.diff > 0);
+  if (rise) list.push({ type: `rise${all}`, id: rise.id, amount: rise.diff });
   const groups = byCategory(items);
   if (spent) list.push({ type: "top", id: groups[0].id, amount: groups[0].amount, percent: Math.round((100 * groups[0].amount) / spent) });
   for (const group of groups) {
