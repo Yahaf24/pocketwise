@@ -298,3 +298,12 @@ test("a plan is confirmed all at once, for guests and in accounts", async () => 
   assert.deepEqual(await account.listRejections(), []);
   assert.deepEqual(api.calls.slice(0, 3), [["PUT", "plan", plan], ["PUT", "rejections/alt_b", { fingerprint: "0123456789abcdef" }], ["DELETE", "plan", undefined]]);
 });
+
+test("a guest's own categories are copied to the account", async () => {
+  const guest = createGuestStore(memoryStorage());
+  const own = { id: "c-3f2b1c9e-8a4d-4b6e-9f10-2c5d7e8a9b01", name: "Coffee", colour: "#112233", icon: "restaurants", hidden: false };
+  await guest.saveCategory(own);
+  const api = fakeApi({ "POST import": [201, { ok: true }] });
+  await createAccountStore(api).importBudget(await guest.exportAll());
+  assert.deepEqual(api.calls[0][2].categories, [own]);
+});

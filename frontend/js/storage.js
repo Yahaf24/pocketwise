@@ -208,7 +208,7 @@ export function createAccountStore(api) {
     async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [] }) {
       checkAgorot(income);
       await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
-        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift), categories: categories.map(checkCategorySetting) });
+        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift), ...(categories.length && { categories: categories.map(checkCategorySetting) }) });
     },
   };
 }
