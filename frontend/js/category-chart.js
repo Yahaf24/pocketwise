@@ -35,17 +35,17 @@ export const CATEGORIES = [
   ["unexpected", t("הוצאות בלתי צפויות"), "#B45309"],
   ["other", t("אחר"), "#6B7280"],
 ];
-const NEAR = 0.9; // from 90% of the budget it is "close to the limit"
+const NEAR = 0.9; // from 90% of the budget, most of it is used
 
 /**
  * One row per category that has a budget or an expense. All agorot. `budgets` is { category: agorot }.
- * status: "none" (no budget set), "ok", "near" or "over".
+ * status: "none" (no budget set), "ok" (also exactly as planned, like rent), "near" or "over".
  */
 export function categoryRows(expenses, budgets) {
   return CATEGORIES.map(([id, label, colour]) => {
     const actual = expenses.filter((e) => (e.category ?? "other") === id).reduce((sum, e) => sum + e.amount, 0);
     const planned = budgets[id] > 0 ? budgets[id] : null;
-    const status = planned === null ? "none" : actual > planned ? "over" : actual >= NEAR * planned ? "near" : "ok";
+    const status = planned === null ? "none" : actual > planned ? "over" : actual < planned && actual >= NEAR * planned ? "near" : "ok";
     return { id, label, colour, actual, planned, left: planned === null ? null : planned - actual, status };
   }).filter((row) => row.actual || row.planned);
 }
@@ -75,8 +75,9 @@ export function categoryTile(id) {
 export function sentence({ label, planned, actual, left, status }) {
   if (status === "none") return t("{name}: הוצאתם {actual}. לא הוגדר תקציב.", { name: label, actual: formatMoney(actual) });
   const values = { name: label, planned: formatMoney(planned), actual: formatMoney(actual), left: formatMoney(Math.abs(left)) };
-  if (status === "over") return t("⛔ {name}: מתוכנן {planned}, בפועל {actual}. חריגה של {left}.", values);
-  if (status === "near") return t("⚠ {name}: מתוכנן {planned}, בפועל {actual}. קרוב לתקרה, נשאר {left}.", values);
+  if (status === "over") return t("{name}: מתוכנן {planned}, בפועל {actual}. {left} יותר מהתכנון.", values);
+  if (status === "near") return t("{name}: מתוכנן {planned}, בפועל {actual}. כמעט כל התקציב נוצל, נשאר {left}.", values);
+  if (left === 0) return t("{name}: מתוכנן {planned}, בפועל {actual}. בדיוק לפי התכנון.", values);
   return t("{name}: מתוכנן {planned}, בפועל {actual}. נשאר {left}.", values);
 }
 

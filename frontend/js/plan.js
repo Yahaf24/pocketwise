@@ -560,7 +560,7 @@ function setUpForms() {
     $("expense-dialog").close();
     // Warn right away when this expense brought its category close to the budget, or over it.
     const row = categoryRows(monthSpending(state.expenses, state.gifts, today()), state.categoryBudgets).find((r) => r.id === category);
-    if (row?.status === "near" || row?.status === "over") say(`${done} ${sentence(row)}`, row.status === "over" ? "error" : "ok");
+    if (row?.status === "near" || row?.status === "over") say(`${done} ${sentence(row)}`);
   };
   $("add-expense").addEventListener("click", () => openExpense(null));
   $("expense-form").addEventListener("change", (event) => {
