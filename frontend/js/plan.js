@@ -6,7 +6,8 @@ import { lang, locale, t } from "./i18n.js";
 import { getSession } from "./auth.js";
 import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
-import { CATEGORIES, categoryRows, categoryTile, renderCategoryChart, sentence } from "./category-chart.js";
+import { BUILT_IN, CATEGORIES, applyCategorySettings, categoryName, categoryRows, categoryTile, renderCategoryChart, sentence }
+  from "./category-chart.js";
 import { setUpGift } from "./gift.js";
 import { goalMeter, meterFacts } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
@@ -23,7 +24,6 @@ const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VIEWS = ["home", "budget", "goal", "reports", "settings"];
-const CATEGORY_NAMES = Object.fromEntries(CATEGORIES);
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
@@ -34,6 +34,8 @@ let editing = null; // the expense open in the window, or null when adding a new
 let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], fingerprint: "" };
 let updateGift = () => {};
 let renderReports = () => {};
+let shownSettings = null; // the category settings the controls were built from
+let editingCategory = null; // the category open in its window
 let onceId = null; // made when the expense window opens, so a double click is recorded once
 
 /** Today in the user's own time zone. */
@@ -135,7 +137,7 @@ function renderOneTime(gifts) {
   $("one-time").hidden = !gifts.length;
   $("one-time-list").replaceChildren(...[...gifts].reverse().map((gift) => {
     const row = el("li", "", categoryTile(gift.category), el("span", "name", gift.name,
-      el("small", "", `${showDate(gift.date)} · ${CATEGORY_NAMES[gift.category]}`)), money(gift.amount));
+      el("small", "", `${showDate(gift.date)} · ${categoryName(gift.category)}`)), money(gift.amount));
     const remove = el("button", "edit", icon("remove"));
     remove.type = "button";
     remove.setAttribute("aria-label", t("הסרת ההוצאה {name}", { name: gift.name }));
@@ -149,10 +151,15 @@ function renderOneTime(gifts) {
 }
 
 async function load() {
-  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts] = await Promise.all([store.getIncome(), store.listExpenses(),
-    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts()]);
-  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories] = await Promise.all([store.getIncome(), store.listExpenses(),
+    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts(), store.listCategories()]);
+  applyCategorySettings(categories);
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
+  if (JSON.stringify(categories) !== shownSettings) {
+    shownSettings = JSON.stringify(categories);
+    renderCategoryControls();
+  }
   render();
 }
 
@@ -290,7 +297,7 @@ function renderBrowserData(accountIsEmpty) {
 function expenseRow(e, editable) {
   const flexible = e.kind === "flexible";
   const row = el("li", "", categoryTile(e.category ?? "other"),
-    el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", CATEGORY_NAMES[e.category ?? "other"])), money(e.amount));
+    el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", categoryName(e.category))), money(e.amount));
   if (editable) {
     const edit = el("button", "edit", icon("edit"));
     edit.type = "button";
@@ -470,7 +477,6 @@ function fillGoalForm() {
 }
 function fillForms() {
   $("category-details").open = !Object.keys(state.categoryBudgets).length; // nothing to compare with yet
-  for (const [id] of CATEGORIES) $(`budget-${id}`).value = state.categoryBudgets[id] ? state.categoryBudgets[id] / 100 : "";
   if (state.income) $("income").value = typed(state.income);
   fillGoalForm();
 }
@@ -483,6 +489,9 @@ function openExpense(expense) {
   $("expense-amount").value = expense ? typed(expense.amount) : "";
   $("expense-form").elements.kind.value = expense?.kind ?? "essential";
   $("expense-form").elements.category.value = expense?.category ?? "other";
+  // A hidden category is not offered, except to the expense that already has it.
+  for (const input of $("expense-categories").querySelectorAll("input"))
+    input.parentElement.hidden = CATEGORIES.some(([id, , , , hidden]) => id === input.value && hidden) && !input.checked;
   $("expense-remove").hidden = !expense;
   onceId = crypto.randomUUID();
   $("expense-when").hidden = Boolean(expense); // an existing monthly expense stays monthly
@@ -506,9 +515,11 @@ function openSaving() {
   $("saving-dialog").showModal();
 }
 
-/** A budget field for each category, and the category list in the expense window. */
-function setUpCategories() {
-  for (const [id, label] of CATEGORIES) {
+/** A budget field for each category, the choices in the expense window and the list for managing categories. */
+function renderCategoryControls() {
+  $("expense-categories").replaceChildren();
+  $("category-fields").replaceChildren();
+  for (const [id, label, , , hidden] of CATEGORIES) {
     const choice = el("input");
     Object.assign(choice, { type: "radio", name: "category", value: id });
     $("expense-categories").append(el("label", "", choice, categoryTile(id), label));
@@ -517,8 +528,69 @@ function setUpCategories() {
     input.inputMode = "decimal";
     input.dir = "ltr";
     input.autocomplete = "off";
-    $("category-fields").append(el("label", "", el("span", "budget-name", categoryTile(id), label), input));
+    input.value = state.categoryBudgets[id] ? state.categoryBudgets[id] / 100 : "";
+    const field = el("label", "", el("span", "budget-name", categoryTile(id), label), input);
+    field.hidden = hidden;
+    $("category-fields").append(field);
   }
+  $("category-list").replaceChildren(...CATEGORIES.map(([id, label, , , hidden]) => {
+    const edit = el("button", "edit", icon("edit"));
+    edit.type = "button";
+    edit.setAttribute("aria-label", t("עריכת הקטגוריה {name}", { name: label }));
+    edit.addEventListener("click", () => openCategory(id));
+    const toggle = el("button", "secondary category-toggle", hidden ? t("להציג") : t("להסתיר"));
+    toggle.type = "button";
+    toggle.hidden = id === "other"; // every expense needs somewhere to go
+    toggle.setAttribute("aria-label", hidden ? t("להציג את הקטגוריה {name}", { name: label }) : t("להסתיר את הקטגוריה {name}", { name: label }));
+    toggle.addEventListener("click", () => save(toggle, () => store.saveCategory({ ...settingOf(id), hidden: !hidden }),
+      hidden ? t("הקטגוריה מוצגת שוב.") : t("הקטגוריה הוסתרה. ההוצאות שלה נשמרו.")));
+    return el("li", hidden ? "is-hidden" : "", categoryTile(id),
+      el("span", "name", label, el("small", "", hidden ? t("מוסתרת") : "")), edit, toggle);
+  }));
+}
+
+/** What is saved for a category; a built-in name that was not changed stays null, so it follows the language. */
+function settingOf(id) {
+  const [, name, colour, picture, hidden] = CATEGORIES.find((c) => c[0] === id);
+  const original = BUILT_IN.find((c) => c[0] === id)?.[1];
+  return { id, name: name === original ? null : name, colour, icon: picture, hidden };
+}
+
+/** The window for a new category (no id) or for changing one. */
+function openCategory(id) {
+  const [, name, colour, picture] = id ? CATEGORIES.find((c) => c[0] === id) : [null, "", "#4F46E5", "other"];
+  editingCategory = id ?? `c-${crypto.randomUUID()}`;
+  $("category-title").textContent = id ? t("עריכת קטגוריה") : t("קטגוריה חדשה");
+  $("category-name").value = name;
+  $("category-colour").value = colour;
+  $("category-edit-form").elements.picture.value = picture;
+  $("category-status").textContent = "";
+  validate([[$("category-name"), ""]]);
+  $("category-dialog").showModal();
+}
+
+function setUpCategories() {
+  for (const [id, label] of BUILT_IN) {
+    const choice = el("input");
+    Object.assign(choice, { type: "radio", name: "picture", value: id });
+    choice.setAttribute("aria-label", t("אייקון: {name}", { name: label }));
+    const picture = categoryTile(id);
+    picture.querySelector("use").setAttribute("href", `img/icons.svg#cat-${id}`); // the icon itself, whatever the user changed
+    $("category-icons").append(el("label", "", choice, picture));
+  }
+  $("new-category").addEventListener("click", () => openCategory());
+  $("category-cancel").addEventListener("click", () => $("category-dialog").close());
+  $("category-edit-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget, id = editingCategory, typedName = $("category-name").value.trim();
+    const taken = CATEGORIES.some(([other, name]) => other !== id && name.toLowerCase() === typedName.toLowerCase());
+    if (!validate([[$("category-name"), !typedName ? t("צריך לתת שם לקטגוריה.") : taken ? t("כבר יש קטגוריה בשם הזה.") : ""]])) return;
+    const original = BUILT_IN.find((c) => c[0] === id)?.[1];
+    const setting = { id, name: typedName === original ? null : typedName, colour: $("category-colour").value,
+      icon: form.elements.picture.value, hidden: CATEGORIES.find((c) => c[0] === id)?.[4] ?? false };
+    if (await save(form.querySelector("button[type=submit]"), () => store.saveCategory(setting), t("הקטגוריה נשמרה."),
+      (text) => { $("category-status").textContent = text; })) $("category-dialog").close();
+  });
   $("category-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const amounts = CATEGORIES.map(([id]) => {

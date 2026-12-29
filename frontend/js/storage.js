@@ -21,9 +21,19 @@ function checkAgorot(value, { min = 0 } = {}) {
   if (!Number.isSafeInteger(value) || value < min || value > MAX_AGOROT)
     throw new RangeError("amount must be whole agorot between 0 and 1,000,000,000");
 }
+const CUSTOM_CATEGORY = /^c-[0-9a-f-]{36}$/; // a user's own category
 function checkCategory(category) {
-  if (!CATEGORIES.includes(category)) throw new RangeError("unknown expense category");
+  if (!CATEGORIES.includes(category) && !CUSTOM_CATEGORY.test(category)) throw new RangeError("unknown expense category");
   return category;
+}
+function checkCategorySetting({ id, name = null, colour, icon, hidden = false }) {
+  checkCategory(id);
+  const n = name === null ? null : String(name).trim();
+  if ((n === null && !CATEGORIES.includes(id)) || (n !== null && (!n || n.length > 30))) throw new RangeError("category name must be 1–30 characters");
+  if (!/^#[0-9A-Fa-f]{6}$/.test(colour)) throw new RangeError("colour must be #rrggbb");
+  if (!CATEGORIES.includes(icon)) throw new RangeError("unknown icon");
+  if (typeof hidden !== "boolean" || (hidden && id === "other")) throw new RangeError("this category cannot be hidden");
+  return { id, name: n, colour, icon, hidden };
 }
 function checkExpense({ name, amount, kind, category = "other" }) {
   const n = String(name ?? "").trim();
@@ -73,7 +83,7 @@ export const hasBudget = ({ income, expenses, goal, gifts }) => Boolean(income |
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage) {
-  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [] });
+  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], categories: [] });
   const read = () => {
     try {
       const data = JSON.parse(storage.getItem(GUEST_KEY));
@@ -101,6 +111,12 @@ export function createGuestStore(storage = globalThis.localStorage) {
       return d.expenses[i];
     },
     async removeExpense(id) { const d = read(); d.expenses = d.expenses.filter((e) => e.id !== id); write(d); },
+    async listCategories() { return read().categories; },
+    async saveCategory(setting) {
+      const checked = checkCategorySetting(setting), d = read();
+      d.categories = [...d.categories.filter((c) => c.id !== checked.id), checked];
+      write(d);
+    },
     async listGifts() { return read().gifts.map((g) => ({ category: "presents", kind: "flexible", ...g })); },
     async addGift(gift) {
       const checked = checkGift(gift), d = read();
@@ -165,6 +181,11 @@ export function createAccountStore(api) {
       return (await send("PUT", `expenses/${encodeURIComponent(id)}`, checkExpense(expense))).expense;
     },
     async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
+    async listCategories() { return (await send("GET", "categories")).categories; },
+    async saveCategory(setting) {
+      const { id, ...body } = checkCategorySetting(setting);
+      await send("PUT", `categories/${encodeURIComponent(id)}`, body);
+    },
     async listGifts() { return (await send("GET", "gifts")).gifts; },
     async addGift(gift) { await send("POST", "gifts", checkGift(gift)); },
     async removeGift(id) { await send("DELETE", `gifts/${encodeURIComponent(id)}`); },
@@ -184,10 +205,10 @@ export function createAccountStore(api) {
     async listRejections() { return (await send("GET", "rejections")).rejections; },
     async rejectSuggestion({ type, fingerprint }) { await send("PUT", `rejections/${type}`, { fingerprint }); },
     /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
-    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [] }) {
+    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [] }) {
       checkAgorot(income);
       await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
-        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift) });
+        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift), ...(categories.length && { categories: categories.map(checkCategorySetting) }) });
     },
   };
 }

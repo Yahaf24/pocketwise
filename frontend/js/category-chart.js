@@ -7,7 +7,7 @@ import { formatMoney } from "./engine.js";
  * [id, name, colour]. The id is what is saved, so it never changes; the icon is img/icons.svg#cat-<id>.
  * The same ids are listed in storage.js and backend/app/budget.py.
  */
-export const CATEGORIES = [
+export const BUILT_IN = [
   ["food", t("מזון וקניות בסופר"), "#D9603B"],
   ["restaurants", t("מסעדות ובתי קפה"), "#C2410C"],
   ["rent", t("שכר דירה"), "#4F46E5"],
@@ -35,6 +35,25 @@ export const CATEGORIES = [
   ["unexpected", t("הוצאות בלתי צפויות"), "#B45309"],
   ["other", t("אחר"), "#6B7280"],
 ];
+const builtIn = () => BUILT_IN.map(([id, label, colour]) => [id, label, colour, id, false]);
+
+/** [id, name, colour, icon, hidden] of every category as this user has it: their own come before "other". */
+export const CATEGORIES = builtIn();
+
+/** Rebuild CATEGORIES from what the user saved: [{ id, name, colour, icon, hidden }]. */
+export function applyCategorySettings(settings) {
+  const saved = new Map(settings.map((s) => [s.id, s]));
+  const rows = builtIn().map((row) => {
+    const s = saved.get(row[0]);
+    return s ? [row[0], s.name ?? row[1], s.colour, s.icon, s.hidden] : row;
+  });
+  const own = settings.filter((s) => !BUILT_IN.some(([id]) => id === s.id)).map((s) => [s.id, s.name, s.colour, s.icon, s.hidden]);
+  rows.splice(-1, 0, ...own);
+  CATEGORIES.splice(0, CATEGORIES.length, ...rows);
+}
+
+const find = (id) => CATEGORIES.find((c) => c[0] === id) ?? CATEGORIES.at(-1);
+export const categoryName = (id) => find(id)[1];
 const NEAR = 0.9; // from 90% of the budget, most of it is used
 
 /**
@@ -42,12 +61,12 @@ const NEAR = 0.9; // from 90% of the budget, most of it is used
  * status: "none" (no budget set), "ok" (also exactly as planned, like rent), "near" or "over".
  */
 export function categoryRows(expenses, budgets) {
-  return CATEGORIES.map(([id, label, colour]) => {
+  return CATEGORIES.map(([id, label, colour, , hidden]) => {
     const actual = expenses.filter((e) => (e.category ?? "other") === id).reduce((sum, e) => sum + e.amount, 0);
     const planned = budgets[id] > 0 ? budgets[id] : null;
     const status = planned === null ? "none" : actual > planned ? "over" : actual < planned && actual >= NEAR * planned ? "near" : "ok";
-    return { id, label, colour, actual, planned, left: planned === null ? null : planned - actual, status };
-  }).filter((row) => row.actual || row.planned);
+    return { id, label, colour, hidden, actual, planned, left: planned === null ? null : planned - actual, status };
+  }).filter((row) => row.actual || (row.planned && !row.hidden)); // hiding never hides money that was spent
 }
 
 function el(tag, className, ...children) {
@@ -59,12 +78,12 @@ function el(tag, className, ...children) {
 
 /** The round coloured icon of a category. */
 export function categoryTile(id) {
-  const [known, , colour] = CATEGORIES.find((c) => c[0] === id) ?? CATEGORIES.at(-1);
+  const [, , colour, picture] = find(id);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
   svg.setAttribute("class", "icon");
   svg.setAttribute("aria-hidden", "true");
-  use.setAttribute("href", `img/icons.svg#cat-${known}`);
+  use.setAttribute("href", `img/icons.svg#cat-${picture}`);
   svg.append(use);
   const tile = el("span", "tile cat", svg);
   tile.style.setProperty("--c", colour);
