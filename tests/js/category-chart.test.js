@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CATEGORIES, categoryRows } from "../../frontend/js/category-chart.js";
+import { CATEGORIES, categoryRows, sentence } from "../../frontend/js/category-chart.js";
 
 const rows = (expenses, budgets) => Object.fromEntries(categoryRows(expenses, budgets).map((r) => [r.id, r]));
 
@@ -11,6 +11,19 @@ test("ok, near the limit, over it, and no budget", () => {
     { food: 1000, fun: 1000, clothes: 1000 });
   assert.deepEqual([r.food.status, r.food.left, r.fun.status, r.clothes.status, r.clothes.left], ["ok", 500, "near", "over", -100]);
   assert.deepEqual([r.other.status, r.other.actual, r.other.planned], ["none", 50, null]);
+});
+
+test("spending exactly what was planned, such as rent, is not a warning", () => {
+  const { rent } = rows([{ category: "rent", amount: 180000 }], { rent: 180000 });
+  assert.deepEqual([rent.status, rent.left], ["ok", 0]);
+  assert.match(sentence(rent), /בדיוק לפי התכנון/);
+});
+
+test("the wording is calm: no warning signs, and it says how much more than planned", () => {
+  const r = rows([{ category: "fun", amount: 950 }, { category: "food", amount: 1500 }], { fun: 1000, food: 1000 });
+  assert.equal(r.fun.status, "near");
+  assert.match(sentence(r.food), /יותר מהתכנון/);
+  for (const row of [r.fun, r.food]) assert.doesNotMatch(sentence(row), /[⛔⚠]|חריגה|תקרה/u);
 });
 
 test("a category with nothing in it is not shown", () => {
