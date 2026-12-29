@@ -205,6 +205,7 @@
   </section>
 
   <section id="view-reports" class="view" hidden>
+    <div class="report-print-head"><img src="img/logo.svg" alt="" width="40" height="40"><strong>PocketWise</strong><span id="report-printed"></span></div>
     <h1 tabindex="-1">דוחות</h1>
     <section class="card">
       <label for="report-period">תקופה
@@ -215,6 +216,11 @@
         <label for="report-to">עד תאריך<input id="report-to" type="date"></label>
       </div>
       <p id="report-error" class="field-error" role="alert"></p>
+      <div class="buttons report-download">
+        <button type="button" id="report-pdf">הורדת PDF</button>
+        <button type="button" id="report-excel" class="secondary">ייצוא ל-Excel</button>
+      </div>
+      <p class="muted report-download">ל-PDF: בחלון שייפתח בחרו "שמירה כ-PDF". קובץ ה-Excel הוא בפורמט CSV.</p>
     </section>
     <div id="report-body" class="columns">
       <div>
@@ -239,7 +245,7 @@
       <div>
         <section class="card">
           <h2>לפי קטגוריה</h2>
-          <p class="muted">לחיצה על קטגוריה מציגה את ההוצאות שלה.</p>
+          <p class="muted report-hint">לחיצה על קטגוריה מציגה את ההוצאות שלה.</p>
           <ul id="report-categories" class="report-categories"></ul>
         </section>
         <section id="report-search" class="card">

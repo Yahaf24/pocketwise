@@ -7,6 +7,8 @@ import { byCategory, categoryChanges, change, filterItems, inRange, insights, mo
   periodRange, previousRange, total }
   from "./reports-data.js";
 
+import { shekels, toCsv } from "./reports-export.js";
+
 const $ = (id) => document.getElementById(id);
 const NAMES = Object.fromEntries(CATEGORIES.map(([id, label]) => [id, label]));
 
@@ -106,6 +108,8 @@ function renderTrends({ expenses, gifts: oneTime, contributions, plan, categoryB
 }
 
 export function setUpReports(getState, today) {
+  let shown = null; // what the report holds now, for the Excel file
+
   const period = () => {
     const kind = $("report-period").value;
     if (kind !== "custom") return { kind, ...periodRange(kind, today()) };
@@ -121,12 +125,14 @@ export function setUpReports(getState, today) {
     const valid = Boolean(from && to && from <= to);
     $("report-error").textContent = valid ? "" : t("צריך לבחור תאריך התחלה ותאריך סיום, בסדר הזה.");
     $("report-body").hidden = !valid;
+    $("report-pdf").disabled = $("report-excel").disabled = !valid;
     if (!valid) return;
 
     // Monthly expenses have no dates, so they belong only to the current month.
     const isMonth = kind === "month";
     const once = inRange(oneTime, range), saved = inRange(contributions, range);
     const items = isMonth ? monthSpending(expenses, oneTime, today()) : once;
+    shown = { from, to, items, saved };
     $("report-range").textContent = `${showDate(from)} – ${showDate(to)}`;
     $("report-note").textContent = isMonth ? t("כולל ההוצאות החודשיות וההוצאות החד-פעמיות של החודש.")
       : t("כולל רק הוצאות חד-פעמיות עם תאריך. להוצאות החודשיות אין תאריך, ולכן הן מופיעות בדוח של החודש.");
@@ -177,6 +183,26 @@ export function setUpReports(getState, today) {
         money(e.amount)))
       : [el("li", "muted", t("לא נמצאו הוצאות."))]));
   }
+
+  /** Every expense and saving of the chosen period, whatever the search shows. */
+  function downloadExcel() {
+    const { from, to, items, saved } = shown;
+    const rows = [[t("סוג"), t("תאריך"), t("שם ההוצאה"), t("קטגוריה"), t("חיונית או גמישה"), t("סכום")],
+      ...items.map((e) => [e.date ? t("חד-פעמית") : t("כל חודש"), e.date ?? "", e.name, NAMES[e.category ?? "other"],
+        e.kind === "essential" ? t("חיונית") : t("גמישה"), shekels(e.amount)]),
+      ...saved.map((s) => [t("חיסכון"), s.date, "", "", "", shekels(s.amount)])];
+    const link = el("a");
+    link.href = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }));
+    link.download = `pocketwise-${from}-${to}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  $("report-excel").addEventListener("click", downloadExcel);
+  // The browser makes the PDF: css/reports.css lays the page out for it.
+  $("report-pdf").addEventListener("click", () => print());
+  addEventListener("beforeprint", () => {
+    $("report-printed").textContent = t("הופק בתאריך {date}", { date: showDate(today()) });
+  });
 
   $("report-category").append(new Option(t("כל הקטגוריות"), ""), ...CATEGORIES.map(([id, label]) => new Option(label, id)));
   $("report-from").value = periodRange("month", today()).from;
