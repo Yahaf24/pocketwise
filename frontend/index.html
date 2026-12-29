@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/goal-light.css">
 <link rel="stylesheet" href="css/plan.css">
 <link rel="stylesheet" href="css/category-chart.css">
+<link rel="stylesheet" href="css/reports.css">
 <link rel="stylesheet" href="css/gift.css">
 <link rel="stylesheet" href="css/home.css">
 </head>
@@ -21,6 +22,7 @@
     <a href="#home"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#home"/></svg>בית</a>
     <a href="#budget"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#budget"/></svg>תקציב</a>
     <a href="#goal"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#goal"/></svg>יעד</a>
+    <a href="#reports"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#report"/></svg>דוחות</a>
     <a href="#settings"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#settings"/></svg>הגדרות</a>
   </nav>
 </header>
@@ -201,6 +203,59 @@
     </div>
   </section>
 
+  <section id="view-reports" class="view" hidden>
+    <h1 tabindex="-1">דוחות</h1>
+    <section class="card">
+      <label for="report-period">תקופה
+        <select id="report-period"><option value="week">השבוע</option><option value="month" selected>החודש</option><option value="year">השנה</option><option value="custom">טווח תאריכים</option></select>
+      </label>
+      <div id="report-custom" class="report-pair" hidden>
+        <label for="report-from">מתאריך<input id="report-from" type="date"></label>
+        <label for="report-to">עד תאריך<input id="report-to" type="date"></label>
+      </div>
+      <p id="report-error" class="field-error" role="alert"></p>
+    </section>
+    <div id="report-body" class="columns">
+      <div>
+        <section class="card">
+          <h2>סיכום התקופה</h2>
+          <p id="report-range" class="muted"></p>
+          <dl id="report-totals"></dl>
+          <p id="report-note" class="muted"></p>
+          <div id="report-compare" class="stack-small"></div>
+        </section>
+        <div id="report-month">
+          <section class="card">
+            <h2>סיכום החודש</h2>
+            <dl id="report-summary"></dl>
+          </section>
+          <section class="card">
+            <h2>הוצאות חודשיות קבועות וגמישות</h2>
+            <dl id="report-fixed"></dl>
+          </section>
+        </div>
+      </div>
+      <div>
+        <section class="card">
+          <h2>לפי קטגוריה</h2>
+          <p class="muted">לחיצה על קטגוריה מציגה את ההוצאות שלה.</p>
+          <ul id="report-categories" class="report-categories"></ul>
+        </section>
+        <section id="report-search" class="card">
+          <h2>חיפוש הוצאות</h2>
+          <label for="report-text">שם ההוצאה<input id="report-text" type="search" autocomplete="off"></label>
+          <label for="report-category">קטגוריה<select id="report-category"></select></label>
+          <div class="report-pair">
+            <label for="report-min">מסכום<input id="report-min" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+            <label for="report-max">עד סכום<input id="report-max" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+          </div>
+          <p id="report-found"></p>
+          <ul id="report-list" class="expenses"></ul>
+        </section>
+      </div>
+    </div>
+  </section>
+
   <section id="view-settings" class="view" hidden>
     <h1 tabindex="-1">הגדרות</h1>
     <div class="columns">
@@ -235,9 +290,18 @@
       <input id="expense-name" name="name" maxlength="60" autocomplete="off" aria-describedby="expense-name-error">
       <span id="expense-name-error" class="field-error"></span>
     </label>
-    <label for="expense-amount">סכום בחודש
+    <label for="expense-amount">סכום
       <input id="expense-amount" name="amount" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="expense-amount-error">
       <span id="expense-amount-error" class="field-error"></span>
+    </label>
+    <fieldset id="expense-when">
+      <legend>מתי</legend>
+      <label class="choice"><input type="radio" name="when" value="monthly" checked> כל חודש</label>
+      <label class="choice"><input type="radio" name="when" value="once"> חד-פעמית, בתאריך מסוים</label>
+    </fieldset>
+    <label id="expense-date-field" for="expense-date" hidden>תאריך
+      <input id="expense-date" type="date">
+      <span id="expense-date-error" class="field-error"></span>
     </label>
     <fieldset>
       <legend>קטגוריה</legend>

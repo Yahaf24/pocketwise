@@ -47,10 +47,12 @@ function checkContribution({ id, amount, date }) {
   return { id, amount, date };
 }
 
-function checkGift({ id, name, amount, date }) {
+/** A one-time expense with its date (D20, D21). A present sends no category or kind. */
+function checkGift({ id, name, amount, date, category = "presents", kind = "flexible" }) {
   const n = String(name ?? "").trim();
   if (!n || n.length > 60) throw new RangeError("gift name must be 1–60 characters");
-  return { name: n, ...checkContribution({ id, amount, date }) };
+  if (!KINDS.includes(kind)) throw new RangeError("kind must be essential or flexible");
+  return { name: n, ...checkContribution({ id, amount, date }), category: checkCategory(category), kind };
 }
 const checkDate = (value) => { if (!DATE.test(String(value))) throw new RangeError("date must be YYYY-MM-DD"); };
 function checkPlan({ monthly, start }) {
@@ -67,7 +69,7 @@ function checkConfirmation({ target, deadline, changes = [], ...plan }) {
 }
 
 /** Is anything saved in this budget? */
-export const hasBudget = ({ income, expenses, goal }) => Boolean(income || expenses.length || goal);
+export const hasBudget = ({ income, expenses, goal, gifts }) => Boolean(income || expenses.length || goal || gifts?.length);
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage) {
@@ -99,7 +101,7 @@ export function createGuestStore(storage = globalThis.localStorage) {
       return d.expenses[i];
     },
     async removeExpense(id) { const d = read(); d.expenses = d.expenses.filter((e) => e.id !== id); write(d); },
-    async listGifts() { return read().gifts; },
+    async listGifts() { return read().gifts.map((g) => ({ category: "presents", kind: "flexible", ...g })); },
     async addGift(gift) {
       const checked = checkGift(gift), d = read();
       if (!d.gifts.some((g) => g.id === checked.id)) d.gifts.push(checked);
