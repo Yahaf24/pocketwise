@@ -36,6 +36,8 @@ export function checkPasswordsMatch(a, b) {
 
 const MESSAGES = {
   invalid_credentials: t("האימייל או הסיסמה לא נכונים."),
+  reset_unavailable: t("עדיין אי אפשר לאפס סיסמה באתר. בינתיים אפשר להמשיך להשתמש ב-PocketWise כאורח."),
+  reset_invalid: t("הקישור לא תקף: הוא כבר שימש, או שעברו 30 דקות. אפשר לבקש קישור חדש."),
   wrong_password: t("הסיסמה לא נכונה."),
   username_taken: t("שם המשתמש כבר תפוס. נסו שם אחר."),
   email_taken: t("כבר יש חשבון עם האימייל הזה. אפשר להתחבר."),
