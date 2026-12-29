@@ -35,4 +35,5 @@
   <symbol id="cat-pets" viewBox="0 0 24 24"><circle cx="7" cy="9" r="1.800"/><circle cx="12" cy="6.500" r="1.800"/><circle cx="17" cy="9" r="1.800"/><path d="M12 12c-3 0-5 3-5 5s2 2.500 5 1c3 1.500 5 1 5-1s-2-5-5-5z"/></symbol>
   <symbol id="cat-unexpected" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.1"/></symbol>
   <symbol id="cat-other" viewBox="0 0 24 24"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3"/></symbol>
+  <symbol id="report" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/></symbol>
 </svg>

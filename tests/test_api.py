@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -594,9 +594,10 @@ def test_a_gift_is_recorded_once_and_only_its_owner_sees_it(rahaf, new_browser):
     gift = {"id": "3f2b1c9e-8a4d-4b6e-9f10-2c5d7e8a9b01", "name": "ice cream", "amount": 2000, "date": "2026-12-28"}
     assert rahaf.post("/api/gifts", json=gift).status_code == 201
     assert rahaf.post("/api/gifts", json=gift).status_code == 201
-    assert rahaf.get("/api/gifts").json == {"gifts": [gift]}
+    assert rahaf.get("/api/gifts").json == {"gifts": [{**gift, "category": "presents", "kind": "flexible"}]}
     assert rahaf.get("/api/expenses").json == {"expenses": []}
     assert rahaf.post("/api/gifts", json={**gift, "amount": 0}).status_code == 400
+    assert rahaf.post("/api/gifts", json={**gift, "category": "cars"}).status_code == 400
     assert rahaf.delete(f"/api/gifts/{gift['id']}", json={}).status_code == 200
     assert rahaf.get("/api/gifts").json == {"gifts": []}
 

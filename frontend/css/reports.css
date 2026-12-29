@@ -1,0 +1,13 @@
+/* The reports screen */
+#view-reports select { font: 16px var(--font); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; min-height: 48px; padding: 0 12px; width: 100%; }
+#view-reports dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; }
+#view-reports dt { color: var(--muted); }
+#view-reports dd { margin: 0; font-weight: 700; text-align: end; }
+.report-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.report-categories { list-style: none; margin: 0; padding: 0; }
+.report-category { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 8px 0;
+                   border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-weight: 600; text-align: start; }
+.report-category .tile { grid-row: span 2; }
+.report-bar { grid-column: 2 / 4; height: 8px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+.report-bar span { display: block; height: 100%; background: #4F46E5; }
+#report-search { scroll-margin-top: 8px; }

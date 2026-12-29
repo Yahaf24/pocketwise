@@ -204,22 +204,28 @@ def set_category_budget(category: str):
     return jsonify(ok=True)
 
 
-def _gift(body: dict) -> tuple[UUID, str, int, date]:
-    return _uuid(body), _name(body), _agorot(body, "amount", minimum=1), parse_date(body.get("date"), "date")
+def _gift(body: dict) -> tuple[UUID, str, int, date, str, str]:
+    """A one-time expense with its date (D20, D21). A present sends no category or kind."""
+    kind = body.get("kind", "flexible")
+    if kind not in KINDS:
+        raise ValidationError("kind", "essential or flexible")
+    return (_uuid(body), _name(body), _agorot(body, "amount", minimum=1), parse_date(body.get("date"), "date"),
+            _category(body.get("category", "presents")), kind)
 
 
 def _save_gift(conn, user: dict, gift: tuple) -> None:
     """The same id twice is one gift."""
-    conn.execute("insert into gifts (user_id, id, name, amount_agorot, paid_on) values (%s, %s, %s, %s, %s)"
+    conn.execute("insert into gifts (user_id, id, name, amount_agorot, paid_on, category, kind) values (%s, %s, %s, %s, %s, %s, %s)"
                  " on conflict (user_id, id) do nothing", (user["id"], *gift))
 
 
 @bp.get("/gifts")
 def list_gifts():
     with connect() as conn:
-        rows = conn.execute("select id, name, amount_agorot, paid_on from gifts where user_id = %s"
+        rows = conn.execute("select id, name, amount_agorot, paid_on, category, kind from gifts where user_id = %s"
                             " order by paid_on, created_at, id", (require_user(conn)["id"],)).fetchall()
-    return jsonify(gifts=[{"id": r["id"], "name": r["name"], "amount": r["amount_agorot"], "date": r["paid_on"].isoformat()}
+    return jsonify(gifts=[{"id": r["id"], "name": r["name"], "amount": r["amount_agorot"], "date": r["paid_on"].isoformat(),
+                           "category": r["category"], "kind": r["kind"]}
                           for r in rows])
 
 
