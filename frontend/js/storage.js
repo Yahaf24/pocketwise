@@ -110,13 +110,25 @@ function checkWish({ id, name, price, category = "other", priority = 2, notify =
   return { id, name: n, price, category, priority, notify, image };
 }
 
+/** A saving challenge (D25). It only describes a goal the user set for themselves. */
+function checkChallenge({ id, type, period, name = null, target, start, completedOn = null, checkins = [] }) {
+  if (!["save", "flex", "count", "streak", "check"].includes(type) || !["week", "month"].includes(period)) throw new RangeError("bad challenge");
+  const n = name === null ? null : String(name).trim();
+  if (n !== null && (!n || n.length > 60)) throw new RangeError("name must be 1–60 characters");
+  checkAgorot(target, { min: 1 });
+  checkDate(start);
+  if (completedOn !== null) checkDate(completedOn);
+  checkins.forEach(checkDate);
+  return { id, type, period, name: n, target, start, completedOn, checkins: [...new Set(checkins)].sort() };
+}
+
 /** Is anything saved in this budget? */
 export const hasBudget = ({ income, expenses, goal, gifts, extraGoals, wishlist }) =>
   Boolean(income || expenses.length || goal || gifts?.length || extraGoals?.length || wishlist?.length);
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage, now = () => new Date()) {
-  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], categories: [], history: [], extraGoals: [], goalStyle: null, wishlist: [] });
+  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], categories: [], history: [], extraGoals: [], goalStyle: null, wishlist: [], challenges: [] });
   const read = () => {
     try {
       const data = JSON.parse(storage.getItem(GUEST_KEY));
@@ -196,6 +208,13 @@ export function createGuestStore(storage = globalThis.localStorage, now = () => 
     },
     async getGoal() { return read().goal; },
     async setGoal(goal) { const d = read(); d.goal = checkGoal(goal); write(d); },
+    async listChallenges() { return read().challenges; },
+    async saveChallenge(challenge) {
+      const checked = checkChallenge(challenge), d = read(), before = d.challenges.find((c) => c.id === checked.id);
+      d.challenges = before ? d.challenges.map((c) => (c.id === checked.id ? checked : c)) : [...d.challenges, checked];
+      write(d);
+    },
+    async removeChallenge(id) { const d = read(); d.challenges = d.challenges.filter((c) => c.id !== id); write(d); },
     async listWishes() { return read().wishlist; },
     async saveWish(wish) {
       const checked = checkWish(wish), d = read();
@@ -303,6 +322,12 @@ export function createAccountStore(api) {
     },
     async getGoal() { return (await send("GET", "goal")).goal; },
     async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },
+    async listChallenges() { return (await send("GET", "challenges")).challenges; },
+    async saveChallenge(challenge) {
+      const { id, ...body } = checkChallenge(challenge);
+      await send("PUT", `challenges/${encodeURIComponent(id)}`, body);
+    },
+    async removeChallenge(id) { await send("DELETE", `challenges/${encodeURIComponent(id)}`); },
     async listWishes() { return (await send("GET", "wishlist")).wishlist; },
     async saveWish(wish) {
       const { id, ...body } = checkWish(wish);
@@ -328,7 +353,7 @@ export function createAccountStore(api) {
     async listRejections() { return (await send("GET", "rejections")).rejections; },
     async rejectSuggestion({ type, fingerprint }) { await send("PUT", `rejections/${type}`, { fingerprint }); },
     /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
-    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [], history = [], extraGoals = [], goalStyle = null, wishlist = [] }) {
+    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [], history = [], extraGoals = [], goalStyle = null, wishlist = [], challenges = [] }) {
       checkAgorot(income);
       // Only months that are over: the server records this month from the data itself.
       const past = history.filter((m) => m.month < monthKey()).map((m) => ({ month: m.month, income: m.income, expenses: m.expenses.map(checkExpense) }));
@@ -336,6 +361,7 @@ export function createAccountStore(api) {
         contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift), ...(categories.length && { categories: categories.map(checkCategorySetting) }), ...(past.length && { history: past }),
         ...(extraGoals.length && { extraGoals: extraGoals.map((g) => ({ ...checkExtraGoal(g), contributions: g.contributions.map(checkContribution) })) }),
         ...(goalStyle && { goalStyle: { ...checkStyle(goalStyle), priority: goalStyle.priority ?? 0 } }),
+        ...(challenges.length && { challenges: challenges.map(checkChallenge) }),
         ...(wishlist.length && { wishlist: wishlist.map((w) => ({ ...checkWish(w), image: null })) }) });
       // Pictures follow one by one: together they would be too big for one request.
       for (const wish of wishlist.filter((w) => w.image)) await this.saveWish(wish);

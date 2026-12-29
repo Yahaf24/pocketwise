@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql", "012_wishlist.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql", "012_wishlist.sql", "013_challenges.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -770,3 +770,17 @@ def test_a_guests_wishlist_is_copied(rahaf):
             "priority": 2, "notify": False, "image": None}
     assert rahaf.post("/api/import", json={"income": 100, "expenses": [], "goal": None, "wishlist": [wish]}).status_code == 201
     assert rahaf.get("/api/wishlist").json["wishlist"] == [wish]
+
+
+def test_a_challenge_keeps_its_completion_and_belongs_to_its_owner(rahaf, new_browser):
+    url = "/api/challenges/3f2b1c9e-8a4d-4b6e-9f10-2c5d7e8a9b13"
+    body = {"type": "save", "period": "week", "name": None, "target": 5000, "start": "2026-12-30",
+            "completedOn": None, "checkins": []}
+    assert rahaf.put(url, json=body).status_code == 200
+    assert rahaf.put(url, json={**body, "completedOn": "2027-01-02", "checkins": ["2026-12-31"]}).status_code == 200
+    assert rahaf.put(url, json=body).status_code == 200
+    [saved] = rahaf.get("/api/challenges").json["challenges"]
+    assert saved["completedOn"] == "2027-01-02" and saved["target"] == 5000
+    assert rahaf.put(url, json={**body, "target": 0}).status_code == 400
+    assert rahaf.delete(url, json={}).status_code == 200
+    assert rahaf.get("/api/challenges").json == {"challenges": []}
