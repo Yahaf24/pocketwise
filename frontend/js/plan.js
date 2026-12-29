@@ -17,7 +17,9 @@ import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { setUpReports } from "./reports.js";
 import { monthSpending } from "./reports-data.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
-import { advise, setUpPurchase } from "./purchase.js";
+import { advise } from "./purchase.js";
+import { setUpWishlist } from "./wishlist.js";
+import { spentFromFree } from "./wishlist-data.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
 import { showWelcome } from "./welcome.js";
 
@@ -25,12 +27,13 @@ const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const VIEWS = ["home", "budget", "goal", "reports", "settings"];
+const VIEWS = ["home", "budget", "goal", "wishlist", "reports", "settings"];
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
 let savingGoal = null; // the goal the savings window is for, when it is not the main one (D23)
 let renderGoals = () => {};
+let renderWishlist = () => {};
 let compareAgain = false; // the user asked to see rejected suggestions again (D5)
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
@@ -142,7 +145,7 @@ function reportState() {
 }
 
 const thisMonth = (items) => items.filter((item) => item.date.startsWith(today().slice(0, 7)));
-const giftsThisMonth = () => thisMonth(state.gifts).reduce((sum, gift) => sum + gift.amount, 0);
+const giftsThisMonth = () => spentFromFree(state.gifts, allGoals(state), today()); // not what a goal had saved for it (D24)
 /** Free money this month after expenses, what was saved and presents already bought. The goal is reached, so no plan. */
 const freeNow = () => advise(0, { ...budgetNow(), goal: null, plan: null, spentOnce: giftsThisMonth() }, today()).left;
 
@@ -167,9 +170,9 @@ function renderOneTime(gifts) {
 async function load() {
   const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history] = await Promise.all([store.getIncome(), store.listExpenses(),
     store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts(), store.listCategories(), store.listHistory()]);
-  const { main: mainStyle, goals: extraGoals } = await store.listGoals();
+  const [{ main: mainStyle, goals: extraGoals }, wishlist] = await Promise.all([store.listGoals(), store.listWishes()]);
   applyCategorySettings(categories);
-  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, mainStyle, extraGoals, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, mainStyle, extraGoals, wishlist, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   if (JSON.stringify(categories) !== shownSettings) {
     shownSettings = JSON.stringify(categories);
@@ -232,6 +235,7 @@ function render() {
   renderOneTime(state.gifts);
   renderReports();
   renderGoals();
+  renderWishlist();
   $("edit-goal").hidden = !goal; // without a goal the form is already the first thing to fill in
   if (!goal) {
     updateGift({ achieved: false });
@@ -787,12 +791,13 @@ export async function initPlan() {
         $("goal-form").scrollIntoView({ block: "start" });
         $("goal-name").focus({ preventScroll: true });
       } });
+    renderWishlist = setUpWishlist({ getState: () => state, budget: budgetNow, today, store: () => store, save, confirmChange,
+      newGoal: (values) => renderGoals.open(null, values) });
     renderReports = setUpReports(reportState, today, (record, button, showError) =>
     save(button, () => store.saveMonth(record), t("הנתונים של החודש תוקנו."), showError));
     await load();
     say("");
     if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts
-    setUpPurchase(() => ({ ...budgetNow(), spentOnce: giftsThisMonth() }), today);
   } catch (e) {
     say(e.message, "error"); // never fall back to guest data when an account can't be reached
     return;

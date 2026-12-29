@@ -283,6 +283,8 @@ export function setUpReports(getState, today, saveMonth) {
     if (goals.length) rows.push([], [t("יעדי חיסכון")], [t("יעד"), t("סכום היעד"), t("נחסך"), t("עד תאריך"), t("מצב")],
       ...goals.map((g) => [g.name, shekels(g.target), shekels(g.saved), g.deadline,
         g.saved >= g.target ? t("הושלם") : g.archived ? t("בארכיון") : t("פעיל")]));
+    const wishes = getState().wishlist ?? [];
+    if (wishes.length) rows.push([], [t("רשימת המשאלות")], [t("מוצר"), t("מחיר")], ...wishes.map((w) => [w.name, shekels(w.price)]));
     if (months.length) rows.push([], [t("היסטוריה חודשית")],
       [t("חודש"), t("הכנסות"), t("הוצאות קבועות"), t("הוצאות חד-פעמיות"), t("סך ההוצאות")],
       ...months.map((m) => [m.month, shekels(m.income), shekels(m.fixed), shekels(m.once), shekels(m.spent)]),
