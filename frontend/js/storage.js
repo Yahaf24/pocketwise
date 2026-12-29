@@ -87,12 +87,24 @@ function checkMonth({ month, income, expenses, oneTime = [], removed = [] }) {
   return { month, income, expenses: expenses.map(checkExpense), oneTime: oneTime.map(checkGift), removed };
 }
 
+function checkStyle({ colour, icon }) {
+  if (!/^#[0-9A-Fa-f]{6}$/.test(colour)) throw new RangeError("colour must be #rrggbb");
+  if (!CATEGORIES.includes(icon)) throw new RangeError("unknown icon");
+  return { colour, icon };
+}
+/** One of the other goals (D23). */
+function checkExtraGoal({ id, priority = 0, archived = false, ...goal }) {
+  if (!Number.isInteger(priority) || priority < 0 || priority > 1000 || typeof archived !== "boolean") throw new RangeError("bad goal");
+  return { id, ...checkGoal(goal), ...checkStyle(goal), priority, archived };
+}
+
 /** Is anything saved in this budget? */
-export const hasBudget = ({ income, expenses, goal, gifts }) => Boolean(income || expenses.length || goal || gifts?.length);
+export const hasBudget = ({ income, expenses, goal, gifts, extraGoals }) =>
+  Boolean(income || expenses.length || goal || gifts?.length || extraGoals?.length);
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage, now = () => new Date()) {
-  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], categories: [], history: [] });
+  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], categories: [], history: [], extraGoals: [], goalStyle: null });
   const read = () => {
     try {
       const data = JSON.parse(storage.getItem(GUEST_KEY));
@@ -172,6 +184,38 @@ export function createGuestStore(storage = globalThis.localStorage, now = () => 
     },
     async getGoal() { return read().goal; },
     async setGoal(goal) { const d = read(); d.goal = checkGoal(goal); write(d); },
+    async listGoals() { const d = read(); return { main: d.goalStyle, goals: d.extraGoals }; },
+    async saveGoal(goal) {
+      const checked = checkExtraGoal(goal), d = read(), before = d.extraGoals.find((g) => g.id === checked.id);
+      const saved = { ...checked, contributions: before?.contributions ?? [] };
+      d.extraGoals = before ? d.extraGoals.map((g) => (g.id === saved.id ? saved : g)) : [...d.extraGoals, saved];
+      write(d);
+    },
+    async addGoalSaving(goalId, contribution) {
+      const d = read(), goal = d.extraGoals.find((g) => g.id === goalId);
+      if (!goal) throw new Error(friendlyAuthError("not_found"));
+      goal.contributions = addContribution(goal.contributions, checkContribution(contribution)); write(d);
+    },
+    async removeGoalSaving(goalId, id) {
+      const d = read(), goal = d.extraGoals.find((g) => g.id === goalId);
+      if (goal) goal.contributions = goal.contributions.filter((c) => c.id !== id);
+      write(d);
+    },
+    async saveGoalStyle(style) { const d = read(); d.goalStyle = { priority: 0, ...d.goalStyle, ...checkStyle(style) }; write(d); },
+    async orderGoals(order) {
+      const d = read();
+      if (order.includes("main")) d.goalStyle = { colour: "#4F46E5", icon: "other", ...d.goalStyle, priority: order.indexOf("main") };
+      d.extraGoals = d.extraGoals.map((g) => (order.includes(g.id) ? { ...g, priority: order.indexOf(g.id) } : g));
+      write(d);
+    },
+    /** The main goal becomes an archived one, with its savings. Its plan and rejections end. */
+    async archiveMainGoal(id) {
+      const d = read();
+      if (!d.goal) throw new Error(friendlyAuthError("no_goal"));
+      const style = { colour: "#4F46E5", icon: "other", priority: 0, ...d.goalStyle };
+      d.extraGoals.push({ id, ...d.goal, ...style, archived: true, contributions: d.contributions });
+      write({ ...d, goal: null, goalStyle: null, contributions: [], plan: null, rejections: [] });
+    },
     async listContributions() { return read().contributions; },
     async addContribution(contribution) {
       const d = read();
@@ -240,6 +284,16 @@ export function createAccountStore(api) {
     },
     async getGoal() { return (await send("GET", "goal")).goal; },
     async setGoal(goal) { await send("PUT", "goal", checkGoal(goal)); },
+    async listGoals() { return send("GET", "goals"); },
+    async saveGoal(goal) {
+      const { id, ...body } = checkExtraGoal(goal);
+      await send("PUT", `goals/${encodeURIComponent(id)}`, body);
+    },
+    async addGoalSaving(goalId, contribution) { await send("POST", `goals/${encodeURIComponent(goalId)}/savings`, checkContribution(contribution)); },
+    async removeGoalSaving(goalId, id) { await send("DELETE", `goals/${encodeURIComponent(goalId)}/savings/${encodeURIComponent(id)}`); },
+    async saveGoalStyle(style) { await send("PUT", "goal-style", checkStyle(style)); },
+    async orderGoals(order) { await send("PUT", "goal-order", { order }); },
+    async archiveMainGoal(id) { await send("POST", "goal-archive", { id }); },
     async listContributions() { return (await send("GET", "contributions")).contributions; },
     async addContribution(contribution) { await send("POST", "contributions", checkContribution(contribution)); },
     async removeContribution(id) { await send("DELETE", `contributions/${encodeURIComponent(id)}`); },
@@ -249,12 +303,14 @@ export function createAccountStore(api) {
     async listRejections() { return (await send("GET", "rejections")).rejections; },
     async rejectSuggestion({ type, fingerprint }) { await send("PUT", `rejections/${type}`, { fingerprint }); },
     /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
-    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [], history = [] }) {
+    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [], history = [], extraGoals = [], goalStyle = null }) {
       checkAgorot(income);
       // Only months that are over: the server records this month from the data itself.
       const past = history.filter((m) => m.month < monthKey()).map((m) => ({ month: m.month, income: m.income, expenses: m.expenses.map(checkExpense) }));
       await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
-        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift), ...(categories.length && { categories: categories.map(checkCategorySetting) }), ...(past.length && { history: past }) });
+        contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift), ...(categories.length && { categories: categories.map(checkCategorySetting) }), ...(past.length && { history: past }),
+        ...(extraGoals.length && { extraGoals: extraGoals.map((g) => ({ ...checkExtraGoal(g), contributions: g.contributions.map(checkContribution) })) }),
+        ...(goalStyle && { goalStyle: { ...checkStyle(goalStyle), priority: goalStyle.priority ?? 0 } }) });
     },
   };
 }

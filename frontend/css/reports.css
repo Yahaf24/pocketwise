@@ -34,7 +34,7 @@
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; }
   body { padding: 0; background: #fff; }
   body header, body nav, #status, .report-download, #report-error, #report-search label, #report-search .report-pair,
-  #report-chart-detail, .report-hint, #view-reports > section { display: none !important; } /* that section picks the period */
+  #report-chart-detail, .report-hint, #view-reports > section:not(#report-goals-card) { display: none !important; } /* that section picks the period */
   .report-heading { break-before: page; margin-top: 0; }
   main.plan { max-width: none; }
   #view-reports .columns { display: block; }

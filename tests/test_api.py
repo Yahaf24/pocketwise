@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -700,3 +700,48 @@ def test_correcting_a_past_month_changes_only_that_month(rahaf, sql, new_browser
     for month in (current["month"], "2019-12", "2999-01", "nonsense"):
         assert rahaf.put(f"/api/history/{month}", json=fix).status_code == 400
     assert new_browser().put("/api/history/2020-01", json=fix).status_code == 401
+
+def test_several_goals_beside_the_first_one(rahaf, new_browser):
+    assert rahaf.put("/api/goal", json=GOAL).status_code == 200
+    assert rahaf.post("/api/contributions", json=SAVING).status_code == 201
+    one = "44444444-4444-4444-8444-444444444444"
+    trip = {"name": "Trip", "target": 300000, "initialSaved": 0, "deadline": "2027-08-01", "colour": "#112233",
+            "icon": "travel", "priority": 1, "archived": False}
+    assert rahaf.put(f"/api/goals/{one}", json=trip).status_code == 200
+    saving = {**SAVING, "id": "55555555-5555-4555-8555-555555555555"}
+    for _ in range(2):
+        assert rahaf.post(f"/api/goals/{one}/savings", json=saving).status_code == 201
+    listed = rahaf.get("/api/goals").json
+    assert listed["main"] == {"colour": "#4F46E5", "icon": "other", "priority": 0}
+    assert [(g["name"], len(g["contributions"])) for g in listed["goals"]] == [("Trip", 1)]
+    assert len(rahaf.get("/api/contributions").json["contributions"]) == 1, "the first goal keeps only its own savings"
+    assert rahaf.put("/api/goal-order", json={"order": [one, "main"]}).status_code == 200
+    assert rahaf.put("/api/goal-style", json={"colour": "#000000", "icon": "tuition"}).status_code == 200
+    assert rahaf.put("/api/goal", json=GOAL).status_code == 200
+    assert rahaf.get("/api/goals").json["main"] == {"colour": "#000000", "icon": "tuition", "priority": 1}, "saving the goal keeps its style"
+    for bad in ({**trip, "colour": "red"}, {**trip, "icon": "x"}, {**trip, "target": 0}, {**trip, "archived": "yes"}):
+        assert rahaf.put(f"/api/goals/{one}", json=bad).status_code == 400
+    stranger = new_browser()
+    assert stranger.get("/api/goals").status_code == 401
+    assert stranger.post("/api/signup", json=DANIA).status_code == 201
+    assert stranger.get("/api/goals").json == {"main": None, "goals": []}
+    assert stranger.post(f"/api/goals/{one}/savings", json=saving).status_code == 404
+    assert stranger.delete(f"/api/goals/{one}/savings/{saving['id']}", json={}).status_code == 404
+
+    moved = "66666666-6666-4666-8666-666666666666"
+    assert rahaf.post("/api/goal-archive", json={"id": moved}).status_code == 200
+    assert rahaf.get("/api/goal").json == {"goal": None}
+    old = next(g for g in rahaf.get("/api/goals").json["goals"] if g["id"] == moved)
+    assert (old["name"], old["target"], old["initialSaved"], old["archived"]) == (GOAL["name"], 600000, 5000, True)
+    assert [c["amount"] for c in old["contributions"]] == [SAVING["amount"]], "the savings move with the goal"
+    assert rahaf.delete(f"/api/goals/{one}/savings/{saving['id']}", json={}).status_code == 200
+
+
+def test_a_guests_goals_are_copied(rahaf):
+    extra = {"id": "77777777-7777-4777-8777-777777777777", "name": "Trip", "target": 1000, "initialSaved": 0,
+             "deadline": "2027-08-01", "colour": "#112233", "icon": "travel", "priority": 1, "archived": False,
+             "contributions": [SAVING]}
+    body = {"income": 100, "expenses": [], "goal": GOAL, "extraGoals": [extra], "goalStyle": {"colour": "#000000", "icon": "fun", "priority": 0}}
+    assert rahaf.post("/api/import", json=body).status_code == 201
+    listed = rahaf.get("/api/goals").json
+    assert listed["main"]["icon"] == "fun" and listed["goals"] == [extra]

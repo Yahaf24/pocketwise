@@ -199,6 +199,136 @@ def _past_month(body: dict) -> tuple[date, int, list[dict]]:
     return parse_date(f"{month}-01", "month"), _agorot(body, "income"), expenses
 
 
+MAX_EXTRA_GOALS = 30
+
+
+def _style(body: dict) -> tuple[str, str]:
+    colour, icon = body.get("colour"), body.get("icon")
+    if not isinstance(colour, str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", colour):
+        raise ValidationError("colour", "#rrggbb")
+    if icon not in CATEGORIES:
+        raise ValidationError("icon", "the icon of a built-in category")
+    return colour, icon
+
+
+def _extra_goal(body: dict) -> tuple:
+    """One of the user's other goals (D23), in the order of the columns of extra_goals."""
+    goal, priority, archived = _goal(body), body.get("priority", 0), body.get("archived", False)
+    if type(priority) is not int or not 0 <= priority <= 1000:
+        raise ValidationError("priority", "a small whole number")
+    if type(archived) is not bool:
+        raise ValidationError("archived", "true or false")
+    return (_uuid(body), *goal.values(), *_style(body), priority, archived)
+
+
+def _save_extra_goal(conn, user: dict, goal: tuple) -> None:
+    conn.execute("insert into extra_goals (user_id, id, name, target_agorot, initial_saved_agorot, deadline, colour, icon,"
+                 " priority, archived) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict (user_id, id) do update set"
+                 " name = excluded.name, target_agorot = excluded.target_agorot, initial_saved_agorot ="
+                 " excluded.initial_saved_agorot, deadline = excluded.deadline, colour = excluded.colour, icon = excluded.icon,"
+                 " priority = excluded.priority, archived = excluded.archived", (user["id"], *goal))
+
+
+def _save_extra_saving(conn, user: dict, goal_id: UUID, saving: tuple) -> None:
+    """The same id twice is one saving."""
+    conn.execute("insert into extra_contributions (user_id, goal_id, id, amount_agorot, saved_on) values (%s, %s, %s, %s, %s)"
+                 " on conflict (user_id, id) do nothing", (user["id"], goal_id, *saving))
+
+
+@bp.get("/goals")
+def list_goals():
+    with connect() as conn:
+        user = require_user(conn)
+        main = conn.execute("select colour, icon, priority from goals where user_id = %s", (user["id"],)).fetchone()
+        goals = conn.execute("select id, name, target_agorot, initial_saved_agorot, deadline, colour, icon, priority, archived"
+                             " from extra_goals where user_id = %s order by priority, id", (user["id"],)).fetchall()
+        savings = conn.execute("select goal_id, id, amount_agorot, saved_on from extra_contributions where user_id = %s"
+                               " order by saved_on, created_at, id", (user["id"],)).fetchall()
+    return jsonify(main=main and dict(main), goals=[
+        {"id": g["id"], "name": g["name"], "target": g["target_agorot"], "initialSaved": g["initial_saved_agorot"],
+         "deadline": g["deadline"].isoformat(), "colour": g["colour"], "icon": g["icon"], "priority": g["priority"],
+         "archived": g["archived"], "contributions": [_public_contribution(s) for s in savings if s["goal_id"] == g["id"]]}
+        for g in goals])
+
+
+@bp.put("/goals/<uuid:goal_id>")
+def save_extra_goal(goal_id: UUID):
+    with connect() as conn:
+        user = require_user(conn)
+        goal = _extra_goal({**json_body(), "id": str(goal_id)})
+        others = conn.execute("select count(*) as n from extra_goals where user_id = %s and id <> %s",
+                              (user["id"], goal_id)).fetchone()["n"]
+        if others >= MAX_EXTRA_GOALS:
+            raise ValidationError("id", "too many goals")
+        _save_extra_goal(conn, user, goal)
+    return jsonify(ok=True)
+
+
+@bp.post("/goals/<uuid:goal_id>/savings")
+def add_extra_saving(goal_id: UUID):
+    with connect() as conn:
+        user = require_user(conn)
+        saving = _contribution(json_body())
+        if not conn.execute("select 1 from extra_goals where user_id = %s and id = %s", (user["id"], goal_id)).fetchone():
+            raise ApiError(404, "not_found")
+        _save_extra_saving(conn, user, goal_id, saving)
+    return jsonify(ok=True), 201
+
+
+@bp.delete("/goals/<uuid:goal_id>/savings/<uuid:saving_id>")
+def remove_extra_saving(goal_id: UUID, saving_id: UUID):
+    with connect() as conn:
+        removed = conn.execute("delete from extra_contributions where user_id = %s and goal_id = %s and id = %s",
+                               (require_user(conn)["id"], goal_id, saving_id)).rowcount
+    if not removed:
+        raise ApiError(404, "not_found")
+    return jsonify(ok=True)
+
+
+@bp.put("/goal-style")
+def set_goal_style():
+    with connect() as conn:
+        user = require_user(conn)
+        colour, icon = _style(json_body())
+        _need_goal(conn, user)
+        conn.execute("update goals set colour = %s, icon = %s where user_id = %s", (colour, icon, user["id"]))
+    return jsonify(ok=True)
+
+
+@bp.put("/goal-order")
+def set_goal_order():
+    """The goals from the most important one: "main" and the ids of the others."""
+    with connect() as conn:
+        user = require_user(conn)
+        order = json_body().get("order")
+        if not isinstance(order, list) or len(order) > MAX_EXTRA_GOALS + 1:
+            raise ValidationError("order", "a list of goals")
+        for priority, goal_id in enumerate(order):
+            if goal_id == "main":
+                conn.execute("update goals set priority = %s where user_id = %s", (priority, user["id"]))
+            else:
+                conn.execute("update extra_goals set priority = %s where user_id = %s and id = %s",
+                             (priority, user["id"], _uuid({"id": goal_id})))
+    return jsonify(ok=True)
+
+
+@bp.post("/goal-archive")
+def archive_main_goal():
+    """Move the main goal, with its savings, to the other goals as an archived one. Its plan and rejections end."""
+    with connect() as conn:
+        user = require_user(conn)
+        new_id = _uuid(json_body())
+        _need_goal(conn, user)
+        conn.execute("insert into extra_goals (user_id, id, name, target_agorot, initial_saved_agorot, deadline, colour, icon,"
+                     " priority, archived) select user_id, %s, name, target_agorot, initial_saved_agorot, deadline, colour,"
+                     " icon, priority, true from goals where user_id = %s", (new_id, user["id"]))
+        conn.execute("insert into extra_contributions (user_id, goal_id, id, amount_agorot, saved_on, created_at)"
+                     " select user_id, %s, id, amount_agorot, saved_on, created_at from contributions where user_id = %s",
+                     (new_id, user["id"]))
+        conn.execute("delete from goals where user_id = %s", (user["id"],))  # copied above, in the same transaction
+    return jsonify(ok=True)
+
+
 @bp.get("/history")
 def list_history():
     with connect() as conn:
@@ -503,11 +633,18 @@ def import_budget():
         gifts = [_gift(g) for g in _list(body, "gifts")]
         settings = [_category_setting(c) for c in _list(body, "categories")]
         history = [_past_month(m) for m in _list(body, "history")]
+        extra = [(_extra_goal(g), [_contribution(c) for c in _list(g, "contributions")]) for g in _list(body, "extraGoals")]
+        style = body.get("goalStyle")
+        if style is not None:
+            if not isinstance(style, dict):
+                raise ValidationError("goalStyle", "an object is required")
+            style = (*_style(style), style.get("priority", 0) if type(style.get("priority", 0)) is int else 0)
         if goal is None and (contributions or plan or rejections):
             raise ValidationError("goal", "savings and plans need a goal")
         conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two copies at once wait in line
         used = conn.execute("select exists (select 1 from expenses where user_id = %(id)s)"
                             " or exists (select 1 from goals where user_id = %(id)s)"
+                            " or exists (select 1 from extra_goals where user_id = %(id)s)"
                             " or exists (select 1 from budgets where user_id = %(id)s and monthly_income_agorot > 0)"
                             " as used", {"id": user["id"]}).fetchone()["used"]
         if used:
@@ -535,6 +672,12 @@ def import_budget():
                          " select %s, id, amount, saved_on, now() + place * interval '1 microsecond'"
                          " from unnest(%s::uuid[], %s::bigint[], %s::date[]) with ordinality as c(id, amount, saved_on, place)"
                          " on conflict (user_id, id) do nothing", (user["id"], ids, amounts, dates))
+        if goal and style:
+            conn.execute("update goals set colour = %s, icon = %s, priority = %s where user_id = %s", (*style, user["id"]))
+        for extra_goal, savings in extra:
+            _save_extra_goal(conn, user, extra_goal)
+            for saving in savings:
+                _save_extra_saving(conn, user, extra_goal[0], saving)
         if plan:
             _save_plan(conn, user, plan)
         for rejection in rejections:
