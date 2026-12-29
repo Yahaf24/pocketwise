@@ -174,7 +174,8 @@ function render() {
   $("balance").replaceChildren(money(Math.abs(s.balance)));
   $("balance-after").hidden = !saving;
   $("balance-after").className = left < 0 ? "after short" : "after";
-  $("balance-after").replaceChildren(left < 0 ? t("אחרי חיסכון ליעד: חסרים ") : t("אחרי חיסכון ליעד: נשארים "), money(Math.abs(left)));
+  $("balance-after").replaceChildren(s.balance < 0 ? t("יחד עם החיסכון ליעד, בסך הכול: ")
+    : left < 0 ? t("כדי לחסוך ליעד צריך עוד ") : t("אחרי חיסכון ליעד: נשארים "), money(Math.abs(left)));
   renderMonthDonut($("month-donut"), budgetNow(), today());
   $("month-label").textContent = new Date().toLocaleDateString(locale, { month: "long", year: "numeric" });
   $("stat-income").replaceChildren(money(income));
