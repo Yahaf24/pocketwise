@@ -8,7 +8,7 @@ import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fing
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { CATEGORIES, categoryRows, renderCategoryChart } from "./category-chart.js";
 import { setUpGift } from "./gift.js";
-import { goalMeter } from "./goal-meter.js";
+import { goalMeter, meterFacts } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
 import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
@@ -171,6 +171,11 @@ function render() {
   $("balance-after").className = left < 0 ? "after short" : "after";
   $("balance-after").replaceChildren(left < 0 ? t("אחרי חיסכון ליעד: חסרים ") : t("אחרי חיסכון ליעד: נשארים "), money(Math.abs(left)));
   renderMonthDonut($("month-donut"), budgetNow(), today());
+  $("month-label").textContent = new Date().toLocaleDateString(locale, { month: "long", year: "numeric" });
+  $("stat-income").replaceChildren(money(income));
+  $("stat-expenses").replaceChildren(money(s.total_expenses));
+  $("stat-saved").replaceChildren(money(goal ? goalNow(goal, contributions).saved : 0));
+  $("qa-goal-text").textContent = goal ? t("עריכת היעד") : t("הגדרת יעד");
   $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
@@ -273,7 +278,10 @@ function renderBrowserData(accountIsEmpty) {
 
 function expenseRow(e, editable) {
   const flexible = e.kind === "flexible";
-  const row = el("li", "", el("span", flexible ? "tile flex" : "tile", icon(e.kind)),
+  // The home list (not editable) shows the category; the budget list shows essential or flexible.
+  const tile = editable ? el("span", flexible ? "tile flex" : "tile", icon(e.kind))
+    : el("span", `tile cat-${e.category ?? "other"}`, icon(`cat-${e.category ?? "other"}`));
+  const row = el("li", "", tile,
     el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", CATEGORY_NAMES[e.category ?? "other"])), money(e.amount));
   if (editable) {
     const edit = el("button", "edit", icon("edit"));
@@ -286,11 +294,16 @@ function expenseRow(e, editable) {
 }
 
 function goalProgress(a, goal) {
+  const { percent } = meterFacts(a);
   const bar = el("div", "progress", el("span"));
   bar.setAttribute("aria-hidden", "true");
-  bar.firstChild.style.width = `${Math.min(100, (100 * a.saved) / a.target)}%`;
-  return [el("p", "", el("strong", "", goal.name), ": ", money(a.target), t(" עד {date}", { date: showDate(goal.deadline) })), bar,
-    el("p", "muted", t("נחסכו "), money(a.saved), t(" מתוך "), money(a.target))];
+  bar.firstChild.style.width = `${percent}%`;
+  const figure = (label, value) => el("div", "", el("span", "muted", label), el("strong", "", money(value)));
+  return [el("div", "goal-head",
+      el("p", "", el("strong", "", goal.name), el("small", "muted", money(a.target), t(" עד {date}", { date: showDate(goal.deadline) }))),
+      el("p", "goal-percent", `${percent}%`)),
+    bar,
+    el("div", "goal-figures", figure(t("נחסך עד כה"), a.saved), figure(t("נותר לחסוך"), a.remaining), figure(t("יעד כולל"), a.target))];
 }
 
 function renderAnswer(a, goal, onPlan, planFits) {
@@ -543,10 +556,21 @@ function setUpForms() {
   });
 
   // The goal form sits below the results on a phone, so this button goes straight to it.
-  $("edit-goal").addEventListener("click", () => {
+  const toGoalForm = () => {
     $("goal-form").scrollIntoView({ block: "start" });
     $("goal-name").focus({ preventScroll: true });
-  });
+  };
+  $("edit-goal").addEventListener("click", toGoalForm);
+
+  // Quick actions on the home page: each one opens something that already exists.
+  const go = (view, then) => {
+    addEventListener("hashchange", then, { once: true }); // runs after showView
+    location.hash = view;
+  };
+  $("qa-expense").addEventListener("click", () => openExpense(null));
+  $("qa-income").addEventListener("click", () => go("budget", () => $("income").focus()));
+  $("qa-saving").addEventListener("click", () => (state.goal ? openSaving() : go("goal", toGoalForm)));
+  $("qa-goal").addEventListener("click", () => go("goal", toGoalForm));
 
   $("cuts-cancel").addEventListener("click", () => $("cuts-dialog").close());
   $("compare-again").addEventListener("click", () => { compareAgain = true; render(); });
