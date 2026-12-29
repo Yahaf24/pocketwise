@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/reports.css">
 <link rel="stylesheet" href="css/gift.css">
 <link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/goals.css">
 </head>
 <body class="app">
 <header class="top">
@@ -76,6 +77,11 @@
         <a class="button secondary" href="#budget">לכל התקציב</a>
       </section>
       <section id="home-gift" class="card" hidden></section>
+      <section id="home-goals" class="card" aria-labelledby="home-goals-title" hidden>
+        <h2 id="home-goals-title">היעדים הפעילים שלי</h2>
+        <ul id="home-goals-list" class="goal-list"></ul>
+        <a class="button secondary" href="#goal">לכל היעדים</a>
+      </section>
       <div class="columns">
         <section class="card" aria-labelledby="home-goal-title">
           <h2 id="home-goal-title">היעד שלי</h2>
@@ -211,6 +217,14 @@
         <button type="submit" class="primary">שמירת היעד</button>
       </form>
     </div>
+    <div id="goals-section" class="stack">
+      <h2>כל היעדים שלי</h2>
+      <button type="button" id="new-goal" class="primary">יעד חדש</button>
+      <div id="goals-total" class="card" hidden></div>
+      <ul id="goals-list" class="goal-cards"></ul>
+      <details id="goals-done-box" class="card"><summary>יעדים שהושלמו</summary><ul id="goals-done" class="expenses"></ul></details>
+      <details id="goals-archive-box" class="card"><summary>ארכיון היעדים</summary><ul id="goals-archive" class="expenses"></ul></details>
+    </div>
   </section>
 
   <section id="view-reports" class="view" hidden>
@@ -273,6 +287,10 @@
         </section>
       </div>
     </div>
+    <section id="report-goals-card" class="card" hidden>
+      <h2>יעדי חיסכון</h2>
+      <ul id="report-goals" class="goal-list"></ul>
+    </section>
     <h2 class="report-heading">מגמות לאורך החודשים</h2>
     <div class="columns">
       <div>
@@ -342,6 +360,28 @@
     </div>
   </section>
 </main>
+
+<dialog id="goals-dialog" aria-labelledby="goals-dialog-title">
+  <form id="goals-form" novalidate>
+    <h2 id="goals-dialog-title"></h2>
+    <p id="goals-status" class="status error" role="alert"></p>
+    <div id="goals-fields">
+      <label for="extra-name">על מה חוסכים?<input id="extra-name" maxlength="60" autocomplete="off"></label>
+      <label for="extra-target">כמה צריך?<input id="extra-target" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+      <label for="extra-saved">סכום התחלתי<input id="extra-saved" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+      <label for="extra-deadline">עד מתי?<input id="extra-deadline" type="date"></label>
+    </div>
+    <label for="extra-colour">צבע<input id="extra-colour" type="color"></label>
+    <fieldset>
+      <legend>אייקון</legend>
+      <div id="goals-icons" class="picker"></div>
+    </fieldset>
+    <div class="buttons">
+      <button type="submit" class="primary">שמירה</button>
+      <button type="button" id="goals-cancel" class="secondary">ביטול</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="month-dialog" aria-labelledby="month-title">
   <form id="month-form" novalidate>
