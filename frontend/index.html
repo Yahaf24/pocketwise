@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/goals.css">
 <link rel="stylesheet" href="css/wishlist.css">
 <link rel="stylesheet" href="css/assistant.css">
+<link rel="stylesheet" href="css/challenges.css">
 </head>
 <body class="app">
 <header class="top">
@@ -26,6 +27,7 @@
     <a href="#budget"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#budget"/></svg>תקציב</a>
     <a href="#goal"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#goal"/></svg>יעד</a>
     <a href="#wishlist"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#cat-presents"/></svg>משאלות</a>
+    <a href="#challenges"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#trophy"/></svg>אתגרים</a>
     <a href="#reports"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#report"/></svg>דוחות</a>
     <a href="#settings"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#settings"/></svg>הגדרות</a>
   </nav>
@@ -204,6 +206,25 @@
     <p class="muted">מוצרים שרוצים לקנות בעתיד. הרשימה לא משנה את התקציב, וכל מוצר נבדק בפני עצמו.</p>
     <button type="button" id="new-wish" class="primary">מוצר חדש</button>
     <ul id="wish-list" class="wish-cards"></ul>
+  </section>
+
+  <section id="view-challenges" class="view" hidden>
+    <h1 tabindex="-1">אתגרי חיסכון</h1>
+    <p class="challenge-safe">האתגרים נוגעים רק בכסף פנוי ובהוצאות גמישות. לא מוותרים על אוכל, דיור, בריאות או לימודים בשביל אתגר. התקציב וההוצאות לא משתנים מעצמם.</p>
+    <h2>האתגרים שלי</h2>
+    <p id="challenges-empty" class="muted">עוד לא הצטרפתם לאתגר. בחרו אחד מכאן למטה.</p>
+    <ul id="challenges-active" class="challenge-list"></ul>
+    <button type="button" id="new-challenge" class="primary">אתגר אישי</button>
+    <h2>אתגרים שבועיים</h2>
+    <ul id="challenges-week" class="challenge-list"></ul>
+    <h2>אתגרים חודשיים</h2>
+    <ul id="challenges-month" class="challenge-list"></ul>
+    <section class="card" aria-labelledby="badges-title">
+      <h2 id="badges-title">ההישגים שלי</h2>
+      <p id="badges-count" class="muted"></p>
+      <ul id="badges" class="badge-list"></ul>
+    </section>
+    <details id="challenges-ended-box" class="card"><summary>אתגרים שהסתיימו</summary><ul id="challenges-ended" class="expenses"></ul></details>
   </section>
 
   <section id="view-goal" class="view" hidden>
@@ -443,6 +464,27 @@
     <div class="buttons">
       <button type="submit" class="primary">שמירה</button>
       <button type="button" id="wish-cancel" class="secondary">ביטול</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="challenge-dialog" aria-labelledby="challenge-title">
+  <form id="challenge-form" novalidate>
+    <h2 id="challenge-title"></h2>
+    <p id="challenge-status" class="status error" role="alert"></p>
+    <div id="challenge-own" class="stack-small">
+      <label for="challenge-name">שם האתגר<input id="challenge-name" maxlength="60" autocomplete="off"></label>
+      <label for="challenge-type">סוג האתגר<select id="challenge-type"></select></label>
+      <label for="challenge-period">משך<select id="challenge-period"><option value="week">שבוע</option><option value="month">חודש</option></select></label>
+    </div>
+    <p id="challenge-text"></p>
+    <label id="challenge-target-field" for="challenge-target"><span id="challenge-target-label"></span>
+      <input id="challenge-target" inputmode="decimal" autocomplete="off" dir="ltr">
+    </label>
+    <p id="challenge-hint" class="muted"></p>
+    <div class="buttons">
+      <button type="submit" id="challenge-save" class="primary">להתחיל</button>
+      <button type="button" id="challenge-cancel" class="secondary">ביטול</button>
     </div>
   </form>
 </dialog>

@@ -8,6 +8,7 @@ import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fing
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { BUILT_IN, CATEGORIES, applyCategorySettings, categoryName, categoryRows, categoryTile, renderCategoryChart, sentence }
   from "./category-chart.js";
+import { setUpChallenges } from "./challenges.js";
 import { setUpGift } from "./gift.js";
 import { goalMeter, meterFacts } from "./goal-meter.js";
 import { cheer, setUpGoals } from "./goals.js";
@@ -28,13 +29,14 @@ const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const VIEWS = ["home", "budget", "goal", "wishlist", "assistant", "reports", "settings"];
+const VIEWS = ["home", "budget", "goal", "wishlist", "challenges", "assistant", "reports", "settings"];
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
 let savingGoal = null; // the goal the savings window is for, when it is not the main one (D23)
 let renderGoals = () => {};
 let renderWishlist = () => {};
+let renderChallenges = () => {};
 let compareAgain = false; // the user asked to see rejected suggestions again (D5)
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
@@ -172,8 +174,9 @@ async function load() {
   const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history] = await Promise.all([store.getIncome(), store.listExpenses(),
     store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts(), store.listCategories(), store.listHistory()]);
   const [{ main: mainStyle, goals: extraGoals }, wishlist] = await Promise.all([store.listGoals(), store.listWishes()]);
+  const challenges = await store.listChallenges();
   applyCategorySettings(categories);
-  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, mainStyle, extraGoals, wishlist, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, mainStyle, extraGoals, wishlist, challenges, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   if (JSON.stringify(categories) !== shownSettings) {
     shownSettings = JSON.stringify(categories);
@@ -237,6 +240,7 @@ function render() {
   renderReports();
   renderGoals();
   renderWishlist();
+  renderChallenges();
   $("edit-goal").hidden = !goal; // without a goal the form is already the first thing to fill in
   if (!goal) {
     updateGift({ achieved: false });
@@ -795,6 +799,7 @@ export async function initPlan() {
     renderWishlist = setUpWishlist({ getState: () => state, budget: budgetNow, today, store: () => store, save, confirmChange,
       newGoal: (values) => renderGoals.open(null, values) });
     setUpAssistant({ current: () => ({ state, budget: budgetNow() }), today });
+    renderChallenges = setUpChallenges({ getState: () => state, today, store: () => store, save, confirmChange, say });
     renderReports = setUpReports(reportState, today, (record, button, showError) =>
     save(button, () => store.saveMonth(record), t("הנתונים של החודש תוקנו."), showError));
     await load();
