@@ -278,7 +278,11 @@ export function setUpReports(getState, today, saveMonth) {
     const rows = [[t("סוג"), t("תאריך"), t("שם ההוצאה"), t("קטגוריה"), t("חיונית או גמישה"), t("סכום")],
       ...items.map((e) => [e.date ? t("חד-פעמית") : t("כל חודש"), e.date ?? e.month ?? "", e.name, categoryName(e.category),
         e.kind === "essential" ? t("חיונית") : t("גמישה"), shekels(e.amount)]),
-      ...saved.map((s) => [t("חיסכון"), s.date, "", "", "", shekels(s.amount)])];
+      ...saved.map((s) => [t("חיסכון"), s.date, s.goal ?? "", "", "", shekels(s.amount)])];
+    const goals = getState().goalList ?? [];
+    if (goals.length) rows.push([], [t("יעדי חיסכון")], [t("יעד"), t("סכום היעד"), t("נחסך"), t("עד תאריך"), t("מצב")],
+      ...goals.map((g) => [g.name, shekels(g.target), shekels(g.saved), g.deadline,
+        g.saved >= g.target ? t("הושלם") : g.archived ? t("בארכיון") : t("פעיל")]));
     if (months.length) rows.push([], [t("היסטוריה חודשית")],
       [t("חודש"), t("הכנסות"), t("הוצאות קבועות"), t("הוצאות חד-פעמיות"), t("סך ההוצאות")],
       ...months.map((m) => [m.month, shekels(m.income), shekels(m.fixed), shekels(m.once), shekels(m.spent)]),

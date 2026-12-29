@@ -169,3 +169,13 @@ Updated 29 Dec 2026: month comparison, a six-month chart, changes by category an
 Built 29 Dec 2026. For each month the app keeps the monthly income and the fixed (monthly) expenses as they were. Any change updates the current month only; earlier months are never changed or removed, also when an expense is edited or deleted later. One-time expenses keep their own date and are not copied. A month with no change carries the record before it, and the reports say so. Nothing is filled in for months before the first record, which starts the first time the app is opened after this change. The server decides the month by Israel time, the guest browser by its own clock. A guest's earlier months are copied into a new account. Database: 010_monthly_history.sql, only adds a table.
 
 Updated 29 Dec 2026: the history is used in the reports. A past month has its own report, a year includes the fixed expenses of its recorded months, and months are compared by income, total spending and category. The chart and table show dated expenses only for months before the history, and say so. A past month in the history can be corrected by the user (income, fixed expenses, and that month's one-time expenses). A correction changes that month only: a following month that had no record of its own first gets one with what it showed. The history keeps no plans, so a past month shows no planned saving.
+
+## D23 (Proposed): several savings goals
+
+Built 29 Dec 2026, on the request to manage goals side by side. This replaces "one active goal" (rule 6).
+- The first goal stays where it was, with its plan, rejected suggestions and savings. Other goals are in new tables (011_multiple_goals.sql, only adds).
+- Every goal is judged by the same `assess()`. By priority, each goal gets what is left of the monthly balance after the goals above it, so money is never given twice. A short goal shows the suggestions A, B and C for what is left for it; applying one is the user's own save.
+- A saving belongs to one goal. When this month's savings would pass the free money, the app asks before adding.
+- Archiving keeps the goal and its savings. Archiving the first goal moves it to the other goals; its plan and rejections end.
+- A goal is completed when saved >= target; its date is the saving that reached it.
+- Home page, "is it worth buying?" and reports count the savings of all goals.

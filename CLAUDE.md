@@ -66,9 +66,9 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 3. Never change an essential expense automatically. Alternative C may only touch flexible expenses, and only after the user confirms.
 4. Never apply a recommendation or overwrite a confirmed plan without explicit user confirmation.
 5. A rejected suggestion is not shown again unless the financial assumptions change (fingerprint) or the user asks to compare again.
-6. One active savings goal only (V1).
+6. Several savings goals side by side, by priority; the same money is never counted for two (D23, replaces V1's single goal).
 7. One month-counting rule everywhere: `planning_months()` in `months.py`. Never count months another way on any screen.
-8. Out of V1 scope — do not build: bank integration, multiple goals, push/email notifications, payments, investment advice, cost splitting with roommates, currency conversion / exchange rates. (Choosing the ₪ or $ display symbol is allowed — display only, see D9. Optional accounts are allowed — D13; guest mode must keep working, and every server query must be limited to the logged-in user.)
+8. Out of V1 scope — do not build: bank integration, push/email notifications, payments, investment advice, cost splitting with roommates, currency conversion / exchange rates. (Choosing the ₪ or $ display symbol is allowed — display only, see D9. Optional accounts are allowed — D13; guest mode must keep working, and every server query must be limited to the logged-in user.)
 9. Tone in all UI text: supportive, nonjudgmental, no financial shaming.
 10. Do not invent user research, testimonials, metrics, or claim a feature works unless it is implemented and tested.
 

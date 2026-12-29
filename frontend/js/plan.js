@@ -10,6 +10,8 @@ import { BUILT_IN, CATEGORIES, applyCategorySettings, categoryName, categoryRows
   from "./category-chart.js";
 import { setUpGift } from "./gift.js";
 import { goalMeter, meterFacts } from "./goal-meter.js";
+import { cheer, setUpGoals } from "./goals.js";
+import { MAIN, allGoals, goalsPlan, otherSaving } from "./goals-data.js";
 import { renderGoalLight } from "./goal-light.js";
 import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { setUpReports } from "./reports.js";
@@ -27,6 +29,8 @@ const VIEWS = ["home", "budget", "goal", "reports", "settings"];
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
+let savingGoal = null; // the goal the savings window is for, when it is not the main one (D23)
+let renderGoals = () => {};
 let compareAgain = false; // the user asked to see rejected suggestions again (D5)
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
@@ -125,7 +129,17 @@ const goalNow = (goal, contributions) =>
 /** The budget as it is now, for the donut and for "is it worth buying?". */
 const budgetNow = () => ({ income: state.income, expenses: state.expenses, plan: state.plan,
   goal: state.goal && goalNow(state.goal, state.contributions),
-  savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) });
+  savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))),
+  otherSaving: otherSaving(allGoals(state), state.income, state.expenses, today()) });
+
+/** What the reports show: with several goals, the savings of all of them and what they ask together (D23). */
+function reportState() {
+  const goals = allGoals(state), goalList = goals;
+  if (!goals.some((g) => g.id !== MAIN)) return { ...state, goalList };
+  const { need } = goalsPlan(goals, state.income, state.expenses, today(), state.onPlan ? state.plan.monthly : null);
+  return { ...state, goalList, plan: need ? { monthly: need } : null,
+    contributions: goals.flatMap((g) => g.contributions.map((c) => ({ ...c, goal: g.name }))) };
+}
 
 const thisMonth = (items) => items.filter((item) => item.date.startsWith(today().slice(0, 7)));
 const giftsThisMonth = () => thisMonth(state.gifts).reduce((sum, gift) => sum + gift.amount, 0);
@@ -153,8 +167,9 @@ function renderOneTime(gifts) {
 async function load() {
   const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history] = await Promise.all([store.getIncome(), store.listExpenses(),
     store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts(), store.listCategories(), store.listHistory()]);
+  const { main: mainStyle, goals: extraGoals } = await store.listGoals();
   applyCategorySettings(categories);
-  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, mainStyle, extraGoals, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   if (JSON.stringify(categories) !== shownSettings) {
     shownSettings = JSON.stringify(categories);
@@ -187,7 +202,11 @@ function render() {
   $("month-label").textContent = new Date().toLocaleDateString(locale, { month: "long", year: "numeric" });
   $("stat-income").replaceChildren(money(income));
   $("stat-expenses").replaceChildren(money(s.total_expenses));
-  $("stat-saved").replaceChildren(money(goal ? goalNow(goal, contributions).saved : 0));
+  $("stat-saved").replaceChildren(money(allGoals(state).filter((g) => !g.archived).reduce((sum, g) => sum + g.saved, 0)));
+  // Whether the main goal follows its confirmed plan; the list of all goals and the reports use it too.
+  const mainNow = goal && plan && goalNow(goal, contributions);
+  state.onPlan = Boolean(mainNow) && mainNow.saved < mainNow.target
+    && !planNeedsReview(plan, assess(income, expenses, mainNow, today()), mainNow, today());
   $("qa-goal-text").textContent = goal ? t("עריכת היעד") : t("הגדרת יעד");
   $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
@@ -204,11 +223,15 @@ function render() {
     ? [...expenses].sort((a, b) => b.amount - a.amount).slice(0, 4).map((e) => expenseRow(e, false))
     : [el("li", "muted", t("עוד אין הוצאות."))]));
 
+  // Without a first goal but with others, the home page shows their list and not an invitation to set a goal.
+  const others = (state.extraGoals ?? []).some((g) => !g.archived);
+  $("home-goal").closest("section").hidden = !goal && others;
   $("goal-light").hidden = $("home-light").hidden = !goal;
   $("home-add-saving").hidden = $("savings").hidden = !goal;
   $("home-goal-link").textContent = goal ? t("ליעד שלי") : t("הגדרת יעד");
   renderOneTime(state.gifts);
   renderReports();
+  renderGoals();
   $("edit-goal").hidden = !goal; // without a goal the form is already the first thing to fill in
   if (!goal) {
     updateGift({ achieved: false });
@@ -506,8 +529,10 @@ function openExpense(expense) {
   else $("expense-categories").scrollTop = 0;
 }
 
-function openSaving() {
+function openSaving(goal = null) {
   savingId = crypto.randomUUID();
+  savingGoal = goal && goal.id !== MAIN ? goal : null;
+  $("saving-title").textContent = savingGoal ? t("הוספת חיסכון: {name}", { name: savingGoal.name }) : t("הוספת חיסכון");
   $("saving-amount").value = "";
   $("saving-date").value = $("saving-date").max = today();
   $("saving-status").textContent = "";
@@ -643,15 +668,27 @@ function setUpForms() {
   $("expense-remove").addEventListener("click", (event) =>
     saveExpense(event.currentTarget, () => store.removeExpense(editing.id), t("ההוצאה הוסרה.")));
 
-  for (const id of ["add-saving", "home-add-saving"]) $(id).addEventListener("click", openSaving);
+  for (const id of ["add-saving", "home-add-saving"]) $(id).addEventListener("click", () => openSaving());
   $("saving-cancel").addEventListener("click", () => $("saving-dialog").close());
   onSubmit("saving-form", async (form, button) => {
     const amount = parseAmount($("saving-amount").value), date = $("saving-date").value;
     if (!validate([[$("saving-amount"), amount === null ? AMOUNT_HELP : amount === 0 ? t("הסכום צריך להיות גדול מ-0.") : ""],
       [$("saving-date"), DATE.test(date) && date <= today() ? "" : t("צריך לבחור את התאריך של היום או תאריך שעבר.")]])) return;
     const contribution = { id: savingId, amount, date };
-    if (await save(button, () => store.addContribution(contribution), t("החיסכון נוסף. כל הכבוד!"),
-      (text) => { $("saving-status").textContent = text; })) $("saving-dialog").close();
+    const goals = allGoals(state), goalId = savingGoal?.id ?? MAIN, before = goals.find((g) => g.id === goalId);
+    // With several goals, the same money could be written down twice: ask when this month would pass what is free.
+    if (goals.length > 1 && date.startsWith(today().slice(0, 7))) {
+      const saved = totalContributed(thisMonth(goals.flatMap((g) => g.contributions)));
+      const free = monthlySummary(state.income, state.expenses).balance - giftsThisMonth();
+      if (saved + amount > free && !await confirmChange(t("להוסיף את החיסכון?"), t("כן, להוסיף"),
+        [t("עם הסכום הזה, החיסכון שנרשם החודש גבוה מהכסף הפנוי. כדאי לוודא שזה לא כסף שכבר נרשם ביעד אחר.")])) return;
+    }
+    const add = savingGoal ? () => store.addGoalSaving(goalId, contribution) : () => store.addContribution(contribution);
+    if (await save(button, add, t("החיסכון נוסף. כל הכבוד!"), (text) => { $("saving-status").textContent = text; })) {
+      $("saving-dialog").close();
+      const message = before && cheer(before, before.saved + amount);
+      if (message) say(message);
+    }
   });
 
   // The goal form sits below the results on a phone, so this button goes straight to it.
@@ -668,7 +705,8 @@ function setUpForms() {
   };
   $("qa-expense").addEventListener("click", () => openExpense(null));
   $("qa-income").addEventListener("click", () => go("budget", () => $("income").focus()));
-  $("qa-saving").addEventListener("click", () => (state.goal ? openSaving() : go("goal", toGoalForm)));
+  $("qa-saving").addEventListener("click", () => (state.goal ? openSaving()
+    : (state.extraGoals ?? []).some((g) => !g.archived) ? go("goal", () => $("goals-section").scrollIntoView()) : go("goal", toGoalForm)));
   $("qa-goal").addEventListener("click", () => go("goal", toGoalForm));
 
   $("cuts-cancel").addEventListener("click", () => $("cuts-dialog").close());
@@ -740,7 +778,16 @@ export async function initPlan() {
     setUpSettings(user);
     updateGift = setUpGift({ boxes: [$("gift"), $("home-gift")], dialog: $("gift-dialog"), today,
       record: (gift, button) => save(button, () => store.addGift(gift), t("ההוצאה נוספה."), (text) => say(text, "error")) });
-    renderReports = setUpReports(() => state, today, (record, button, showError) =>
+    renderGoals = setUpGoals({ getState: () => state, today, store: () => store, save, confirmChange, openSaving,
+      editMain: (changes) => {
+        location.hash = "goal";
+        fillGoalForm();
+        if (changes.deadline) $("goal-deadline").value = changes.deadline;
+        if (changes.target) $("goal-target").value = changes.target / 100;
+        $("goal-form").scrollIntoView({ block: "start" });
+        $("goal-name").focus({ preventScroll: true });
+      } });
+    renderReports = setUpReports(reportState, today, (record, button, showError) =>
     save(button, () => store.saveMonth(record), t("הנתונים של החודש תוקנו."), showError));
     await load();
     say("");
