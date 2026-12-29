@@ -415,4 +415,5 @@ export const EN = {
   "מעולה, תודה": "Great, thanks",
   "בחרתם: {name}. תיהנו! ❤️": "You chose: {name}. Enjoy! ❤️",
   "לראות את הבחירה": "See my choice",
+  "טוענים את הנתונים שלכם…": "Loading your data…",
 };

@@ -189,7 +189,6 @@ export function createAccountStore(api) {
 }
 
 /** The store for the current visitor: their account if logged in, otherwise this browser (guest mode). */
-export async function getStore(auth) {
-  const user = auth ? await auth.getUser() : null;
+export function getStore({ auth, user }) {
   return user ? createAccountStore(auth.api) : createGuestStore();
 }
