@@ -658,7 +658,7 @@ def test_each_month_keeps_its_own_income_and_expenses(rahaf, sql, new_browser):
     # Pretend that record is from an earlier month, then change everything.
     sql("update monthly_history set month = date '2020-01-01'")
     assert rahaf.put("/api/income", json={"income": 500000}).status_code == 200
-    assert rahaf.delete(f"/api/expenses/{added['id']}").status_code == 200
+    assert rahaf.delete(f"/api/expenses/{added['id']}", json={}).status_code == 200
     old, new = rahaf.get("/api/history").json["history"]
     assert (old["month"], old["income"], old["expenses"]) == ("2020-01", 400000, [{**RENT, "category": "other"}])
     assert (new["income"], new["expenses"]) == (500000, [])
