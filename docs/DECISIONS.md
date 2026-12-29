@@ -155,3 +155,7 @@ Updated 29 Dec 2026: 26 categories, each with its own icon and colour, chosen fr
 ## D20 (Proposed): Reward Yourself
 
 When the goal is reached, the app suggests a small present: up to 20, 50, 100, 150 or 250 shekels by the free money of the month (up to 100, 300, 600, 1000, above), never more than the free money; with none, free ideas. Prices are our estimates. Choosing changes nothing. What the user says they paid is saved as a one-time expense in its own table (006_gifts.sql, run before deploying), not as a monthly expense.
+
+## D21 (Proposed): dated one-time expenses and reports
+
+Built 29 Dec 2026. An expense is either monthly (as before, no date) or one-time with a date. One-time expenses are kept in the table of bought presents (006), which gets a category and essential/flexible (008_one_time_expenses.sql, only adds columns). A month's budget comparison counts the monthly expenses and that month's one-time ones. The reports screen counts only recorded data: week, year and date-range reports hold one-time expenses and savings only, and a comparison is shown only when the earlier period has records. Not built yet: history of income and monthly expenses, trend graphs, insights, PDF and Excel.
