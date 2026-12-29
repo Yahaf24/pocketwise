@@ -59,14 +59,6 @@ html[dir="rtl"] #view-home .progress span { background: linear-gradient(270deg, 
 .goal-figures span { font-size: 12px; }
 .goal-figures strong { font-size: 16px; overflow-wrap: anywhere; }
 
-/* Biggest expenses, coloured by category */
-.tile.cat-food { background: var(--rose); color: var(--rose-ink); }
-.tile.cat-transport { background: #E3EFFD; color: #1D5FA8; }
-.tile.cat-clothes { background: #FBE7F3; color: #A02C72; }
-.tile.cat-fun { background: var(--amber-soft); color: var(--amber-ink); }
-.tile.cat-subscriptions { background: var(--mint); color: var(--mint-ink); }
-.tile.cat-other { background: var(--lavender); color: var(--accent); }
-
 @media (min-width: 760px) {
   .stats { grid-template-columns: 1.7fr repeat(3, minmax(0, 1fr)); }
   .stats .hero, .stats .saved { grid-column: auto; }

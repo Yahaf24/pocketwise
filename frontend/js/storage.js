@@ -11,7 +11,9 @@ import { addContribution } from "./engine.js";
 const GUEST_KEY = "pocketwise.guest.v1";
 const MAX_AGOROT = 1_000_000_000; // ₪10,000,000 (D2)
 const KINDS = ["essential", "flexible"];
-const CATEGORIES = ["food", "transport", "clothes", "fun", "subscriptions", "other"];
+const CATEGORIES = ["food", "restaurants", "rent", "utilities", "home", "transport", "tuition", "supplies", "health", "sport",
+  "clothes", "jewelry", "cosmetics", "perfume", "care", "salon", "fun", "events", "travel", "subscriptions",
+  "electronics", "presents", "donations", "pets", "unexpected", "other"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EXPENSE_GONE = t("ההוצאה כבר לא קיימת. רעננו את הדף.");
 

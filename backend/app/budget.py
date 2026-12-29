@@ -13,7 +13,9 @@ from .accounts import require_user
 
 bp = Blueprint("budget", __name__, url_prefix="/api")
 SUGGESTIONS = ("alt_a", "alt_b", "alt_c")
-CATEGORIES = ("food", "transport", "clothes", "fun", "subscriptions", "other")
+CATEGORIES = ("food", "restaurants", "rent", "utilities", "home", "transport", "tuition", "supplies", "health", "sport",
+              "clothes", "jewelry", "cosmetics", "perfume", "care", "salon", "fun", "events", "travel", "subscriptions",
+              "electronics", "presents", "donations", "pets", "unexpected", "other")
 
 
 def _agorot(body: dict, field: str, minimum: int = 0) -> int:

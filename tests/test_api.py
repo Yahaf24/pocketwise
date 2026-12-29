@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -586,6 +586,8 @@ def test_category_and_budget_are_saved_and_a_zero_removes_the_budget(rahaf):
     assert rahaf.put("/api/category-budgets/food", json={"amount": 0}).status_code == 200
     assert rahaf.get("/api/category-budgets").json == {"budgets": {}}
     assert rahaf.put("/api/category-budgets/cars", json={"amount": 100}).status_code == 400
+    assert rahaf.put("/api/category-budgets/cosmetics", json={"amount": 100}).status_code == 200
+    assert rahaf.post("/api/expenses", json={**RENT, "category": "rent"}).status_code == 201
 
 
 def test_a_gift_is_recorded_once_and_only_its_owner_sees_it(rahaf, new_browser):
