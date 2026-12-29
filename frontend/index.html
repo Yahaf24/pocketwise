@@ -46,6 +46,7 @@
       <section class="hero" aria-labelledby="balance-title">
         <h2 id="balance-title">פנוי לי בכל חודש</h2>
         <p id="balance"></p>
+        <p id="balance-after" hidden></p>
       </section>
       <section class="card" aria-labelledby="donut-title">
         <h2 id="donut-title">סקירה חודשית</h2>
@@ -128,6 +129,7 @@
 
   <section id="view-goal" class="view" hidden>
     <h1 tabindex="-1">יעד החיסכון שלי</h1>
+    <button id="edit-goal" type="button" class="secondary edit-goal" hidden><svg class="icon" aria-hidden="true"><use href="img/icons.svg#edit"/></svg><span>עריכת היעד</span></button>
     <div class="columns">
       <div class="stack">
         <section class="card" aria-labelledby="goal-title">
@@ -148,6 +150,7 @@
         </section>
         <section id="alternatives" class="stack" hidden>
           <h2>אפשרויות להתאמת התוכנית</h2>
+          <div id="alternative-compare" class="card compare" hidden></div>
           <div id="alternative-list" class="stack"></div>
           <button id="compare-again" type="button" class="secondary" hidden>להשוות שוב את כל האפשרויות</button>
         </section>
