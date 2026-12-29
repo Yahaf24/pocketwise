@@ -7,6 +7,7 @@ import { NEEDS_UPDATED_INFO, formatMoney, parseAmount } from "./engine.js";
 import { BUILT_IN } from "./category-chart.js";
 import { moneyRain } from "./money-rain.js";
 import { DEFAULT_STYLE, MAIN, allGoals, completedOn, goalsPlan, passedMilestone, percentOf } from "./goals-data.js";
+import { spentFromFree } from "./wishlist-data.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -207,13 +208,18 @@ export function setUpGoals({ getState, today, store, save, confirmChange, openSa
   function render() {
     const { goals, plan } = current();
     const { rows } = plan;
+    // The goals are judged by the monthly amounts; a one-time expense changes this month only, so it is said apart.
+    const once = spentFromFree(getState().gifts, goals, today()), free = plan.balance - once;
     $("goals-total").hidden = !rows.length;
     $("goals-total").replaceChildren(
       el("p", "", t("סך החיסכון החודשי הנדרש לכל היעדים: "), el("strong", "", money(plan.need))),
       el("p", "", t("פנוי בחודש לפני חיסכון: "), el("strong", "", money(plan.balance))),
       el("p", plan.fits ? "goals-fit" : "notice", plan.fits
         ? t("התקציב מאפשר את כל היעדים במקביל, ויישארו {amount}.", { amount: formatMoney(plan.free) })
-        : t("כדי להגיע לכל היעדים במקביל חסרים {amount} בחודש. בכרטיסים יש אפשרויות.", { amount: formatMoney(plan.short) })));
+        : t("כדי להגיע לכל היעדים במקביל חסרים {amount} בחודש. בכרטיסים יש אפשרויות.", { amount: formatMoney(plan.short) })),
+      ...(once ? [el("p", "muted", free >= 0
+        ? t("החודש יש גם הוצאות חד-פעמיות של {once}, ולכן לפני חיסכון פנוי החודש {free}.", { once: formatMoney(once), free: formatMoney(free) })
+        : t("החודש, עם ההוצאות החד-פעמיות, ההוצאות גבוהות מההכנסה ב-{amount}.", { amount: formatMoney(-free) }))] : []));
     // Drawn again after every save, so what was open stays open.
     const open = new Set([...$("goals-list").querySelectorAll("li[data-id] details[open]")].map((d) => d.closest("li[data-id]").dataset.id));
     $("goals-list").replaceChildren(...rows.map((row, i) => {

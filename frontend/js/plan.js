@@ -195,20 +195,26 @@ function render() {
 
   const s = monthlySummary(income, expenses);
   // With a goal there are two numbers: before saving for it (big) and after (the line under it).
-  const month = monthSplit(budgetNow(), today());
+  // They are about this month, so its one-time expenses are taken off too, as the assistant and the purchase check do (D21).
+  const monthBudget = { ...budgetNow(), spentOnce: giftsThisMonth() };
+  const once = monthBudget.spentOnce, free = s.balance - once;
+  const month = monthSplit(monthBudget, today());
   const saving = month.parts.find((p) => p.kind === "saving").value;
   const left = month.over ? -month.over : month.parts.find((p) => p.kind === "spare").value;
-  $("balance-title").textContent = s.balance < 0 ? t("כרגע חסר לי בכל חודש")
-    : saving ? t("פנוי לי בכל חודש, לפני חיסכון ליעד") : t("פנוי לי בכל חודש");
-  $("balance").replaceChildren(money(Math.abs(s.balance)));
+  $("balance-title").textContent = once
+    ? free < 0 ? t("כרגע חסר לי החודש") : saving ? t("פנוי לי החודש, לפני חיסכון ליעד") : t("פנוי לי החודש")
+    : free < 0 ? t("כרגע חסר לי בכל חודש") : saving ? t("פנוי לי בכל חודש, לפני חיסכון ליעד") : t("פנוי לי בכל חודש");
+  $("balance").replaceChildren(money(Math.abs(free)));
+  $("balance-once").hidden = !once;
+  $("balance-once").textContent = once ? t("הוצאות חד-פעמיות החודש: {amount}.", { amount: formatMoney(once) }) : "";
   $("balance-after").hidden = !saving;
   $("balance-after").className = left < 0 ? "after short" : "after";
-  $("balance-after").replaceChildren(s.balance < 0 ? t("יחד עם החיסכון ליעד, בסך הכול: ")
+  $("balance-after").replaceChildren(free < 0 ? t("יחד עם החיסכון ליעד, בסך הכול: ")
     : left < 0 ? t("כדי לחסוך ליעד צריך עוד ") : t("אחרי חיסכון ליעד: נשארים "), money(Math.abs(left)));
-  renderMonthDonut($("month-donut"), budgetNow(), today());
+  renderMonthDonut($("month-donut"), monthBudget, today());
   $("month-label").textContent = new Date().toLocaleDateString(locale, { month: "long", year: "numeric" });
   $("stat-income").replaceChildren(money(income));
-  $("stat-expenses").replaceChildren(money(s.total_expenses));
+  $("stat-expenses").replaceChildren(money(s.total_expenses + totalContributed(thisMonth(state.gifts)))); // as in the reports
   $("stat-saved").replaceChildren(money(allGoals(state).filter((g) => !g.archived).reduce((sum, g) => sum + g.saved, 0)));
   // Whether the main goal follows its confirmed plan; the list of all goals and the reports use it too.
   const mainNow = goal && plan && goalNow(goal, contributions);
