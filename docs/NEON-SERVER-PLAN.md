@@ -93,7 +93,9 @@ Each step ends with passing tests. Steps 1–5 go into one PR to `dev`.
 6. **Go live:** run the migration on Neon `main`, give the server its own limited database user, deploy to Railway, test the live address.
    - **Start settings:** the `Dockerfile`, which Railway detects by itself. GitHub's tests build and start it on every pull request. (`railway.json` is not used: Railway stops reading it on 1 Jan 2027.)
    - **Variables on Railway:** `DATABASE_URL` (secret) and `TRUST_PROXY=1`. Railway sets `PORT` itself.
-   - **Tables:** created in Neon `main` on 27 Dec 2026 and identical to the tested ones. For later changes run `python -m app.migrate` from `backend/`, not on every start, so the server's own database user can stay limited.
+   - **Tables:** created in Neon `main` on 27 Dec 2026 and identical to the tested ones. Later changes: Railway's **Pre-deploy Command** (service → Settings → Deploy) is `python -m app.migrate`. It runs before each release starts; if it fails, nothing is changed and the release stops. It is a setting and not a file, because of `railway.json`'s end date above.
+   - **Rules for a new migration:** it reaches the live database without anyone looking, while the old version still runs. So it only adds things and never deletes or renames (a test checks this). Anything else is agreed with the team and run by hand.
+   - **If the server later gets a limited database user,** the pre-deploy command will need its own address with permission to create tables.
 7. **Later, separate PRs:** email (password reset, confirmation). Copying guest data, changing the password and the privacy page were built on 27 Dec 2026.
 
 Tests use a real Postgres that runs only on the computer running them (package `pgserver`), here and in GitHub Actions. They can't be pointed at Neon, because they empty the tables.

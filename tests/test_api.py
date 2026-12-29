@@ -5,6 +5,7 @@ the database address is not configurable here on purpose, because every test emp
 """
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psycopg
@@ -13,7 +14,7 @@ import pytest
 pgserver = pytest.importorskip("pgserver", reason="run: pip install -r requirements-dev.txt")
 
 from app import create_app  # noqa: E402
-from app.migrate import migrate  # noqa: E402
+from app.migrate import MIGRATIONS, migrate  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAHAF = {"username": "rahaf_test", "email": "rahaf@example.com", "password": "correct-horse"}
@@ -597,3 +598,31 @@ def test_a_gift_is_recorded_once_and_only_its_owner_sees_it(rahaf, new_browser):
     assert rahaf.delete(f"/api/gifts/{gift['id']}", json={}).status_code == 200
     assert rahaf.get("/api/gifts").json == {"gifts": []}
 
+
+# ---------- migrations run by themselves before each release (Railway's pre-deploy command) ----------
+def test_migrations_never_delete_data():
+    """They run on the live database without anyone looking, and the old version still runs while they do."""
+    for path in MIGRATIONS.glob("*.sql"):
+        code = re.sub(r"--.*", "", path.read_text(encoding="utf-8")).replace("on delete cascade", "")
+        assert not re.search(r"\b(drop|truncate|delete|rename)\b", code, re.I), f"{path.name}: ask the team, and run it by hand"
+
+
+def test_a_failing_migration_changes_nothing(db_url, sql, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.migrate.MIGRATIONS", tmp_path)
+    (tmp_path / "900_good.sql").write_text("create table half_done (id int);")
+    (tmp_path / "901_bad.sql").write_text("create table oops (id no_such_type);")
+    with pytest.raises(psycopg.Error):
+        migrate(db_url)
+    assert sql("select to_regclass('half_done') as t").fetchone() == (None,)
+    assert sql("select count(*) from schema_migrations where name ~ '^90'").fetchone() == (0,)
+
+
+def test_two_releases_at_once_run_a_migration_once(db_url, sql, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.migrate.MIGRATIONS", tmp_path)
+    (tmp_path / "902_slow.sql").write_text("create table only_once (id int); select pg_sleep(0.5);")
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            assert sorted(pool.map(migrate, [db_url, db_url])) == [[], ["902_slow.sql"]]
+    finally:
+        sql("drop table if exists only_once")
+        sql("delete from schema_migrations where name = '902_slow.sql'")
