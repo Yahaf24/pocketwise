@@ -527,4 +527,10 @@ export const EN = {
   "בקטגוריה {name} יצאו {amount} יותר מהתכנון. אפשר לעדכן את התקציב או לשים לב בהמשך.": "{name} is {amount} above plan. You can update the budget or keep an eye on it.",
   "{amount} מההוצאות החודש גמישות ({percent}). אם תרצו לפנות כסף, אפשר להתחיל שם.": "{amount} of this month's spending is flexible ({percent}). If you want to free up money, you could start there.",
   "עוד אין מספיק נתונים לתובנות. אחרי שתוסיפו הוצאות או חיסכון הן יופיעו כאן.": "Not enough data for insights yet. They appear after you add expenses or savings.",
+  "הורדת PDF": "Download PDF",
+  "ייצוא ל-Excel": "Export to Excel",
+  "ל-PDF: בחלון שייפתח בחרו \"שמירה כ-PDF\". קובץ ה-Excel הוא בפורמט CSV.": "For a PDF, choose \"Save as PDF\" in the window that opens. The Excel file is in CSV format.",
+  "חיונית או גמישה": "Essential or flexible",
+  "חד-פעמית": "One time",
+  "הופק בתאריך {date}": "Created on {date}",
 };

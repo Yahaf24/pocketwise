@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
   from "../../frontend/js/reports-data.js";
+import { shekels, toCsv } from "../../frontend/js/reports-export.js";
 
 test("week from Sunday, month and year, and the period before each", () => {
   assert.deepEqual(periodRange("week", "2026-12-29"), { from: "2026-12-27", to: "2027-01-02" });
@@ -60,4 +61,8 @@ test("insights come only from what was recorded", () => {
     contributions: [{ amount: 20000, date: "2026-12-05" }], plan: { monthly: 50000 }, budgets: { clothes: 20000, rent: 180000 } }, "2026-12-29");
   assert.deepEqual(list.map((i) => [i.type, i.id ?? null, i.amount]), [["planLeft", null, 30000], ["rise", "clothes", 30000],
     ["top", "rent", 180000], ["over", "clothes", 10000]]);
+});
+test("the Excel file: exact amounts, quoted text, and typed text is never a formula", () => {
+  assert.deepEqual([shekels(5), shekels(12345), shekels(100000000)], ["0.05", "123.45", "1000000.00"]);
+  assert.equal(toCsv([["a,b", 'say "hi"', "=1+1", "@x", "שם"]]), '\uFEFF"a,b","say ""hi""",\'=1+1,\'@x,שם\r\n');
 });
