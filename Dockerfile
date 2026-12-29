@@ -1,6 +1,6 @@
 # How a host such as Railway installs and starts PocketWise: the pages and the accounts server together.
 # Settings it needs: DATABASE_URL (secret, only in the host's settings) and TRUST_PROXY=1 when behind the host's proxy.
-# The tables are created separately: python -m app.migrate (from backend/).
+# Pre-deploy Command, in Railway's settings: python -m app.migrate   (adds new tables before a new version starts)
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
