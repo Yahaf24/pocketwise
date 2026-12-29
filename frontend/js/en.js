@@ -432,4 +432,5 @@ export const EN = {
   "יתרה אחרי חיסכון": "Left after saving",
   "גירעון": "Shortfall",
   "גירעון אחרי חיסכון": "Shortfall after saving",
+  "טוענים את הנתונים שלכם…": "Loading your data…",
 };
