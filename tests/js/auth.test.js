@@ -322,3 +322,18 @@ test("each month keeps what income and fixed expenses were, and only past months
   await createAccountStore(api).importBudget(await guest.exportAll());
   assert.deepEqual(api.calls[0][2].history.map((m) => m.month), ["2020-01", "2020-03"]);
 });
+test("correcting a past month changes that month and nothing else", async () => {
+  let today = new Date(2020, 0, 15);
+  const guest = createGuestStore(memoryStorage(), () => today);
+  await guest.setIncome(400000);
+  await guest.addExpense({ name: "Rent", amount: 220000, kind: "essential" });
+  await guest.addGift({ id: "g1", name: "Shoes", amount: 100, date: "2020-01-10" });
+  today = new Date(2020, 2, 3);
+  await guest.addGift({ id: "g2", name: "Bag", amount: 200, date: "2020-03-01" });
+  const before = await guest.exportAll();
+  await guest.saveMonth({ month: "2020-01", income: 1, expenses: [], removed: ["g1", "g2"] });
+  const after = await guest.exportAll();
+  assert.deepEqual(after.history.map((m) => [m.month, m.income, m.expenses.length]), [["2020-01", 1, 0], ["2020-02", 400000, 1], ["2020-03", 400000, 1]]);
+  assert.deepEqual([after.income, after.expenses, after.gifts.map((g) => g.id)], [before.income, before.expenses, ["g2"]]);
+  await assert.rejects(guest.saveMonth({ month: "2020-03", income: 1, expenses: [] }), RangeError);
+});

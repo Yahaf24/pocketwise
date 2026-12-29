@@ -80,6 +80,13 @@ function checkConfirmation({ target, deadline, changes = [], ...plan }) {
   return { ...checkPlan(plan), target, deadline, changes: changes.map(({ id, from, to }) => ({ id, from, to })) };
 }
 
+/** A corrected past month (D22): its income, its fixed expenses, and changes to its own one-time expenses. */
+function checkMonth({ month, income, expenses, oneTime = [], removed = [] }) {
+  if (!/^\d{4}-\d{2}$/.test(String(month))) throw new RangeError("month must be YYYY-MM");
+  checkAgorot(income);
+  return { month, income, expenses: expenses.map(checkExpense), oneTime: oneTime.map(checkGift), removed };
+}
+
 /** Is anything saved in this budget? */
 export const hasBudget = ({ income, expenses, goal, gifts }) => Boolean(income || expenses.length || goal || gifts?.length);
 
@@ -124,6 +131,20 @@ export function createGuestStore(storage = globalThis.localStorage, now = () => 
       if (i < 0) throw new Error(EXPENSE_GONE);
       d.expenses[i] = { id, ...checked }; write(d);
       return d.expenses[i];
+    },
+    async saveMonth(correction) {
+      const { month, income, expenses, oneTime, removed } = checkMonth(correction);
+      const d = record(read()), records = [...d.history].sort((a, b) => a.month.localeCompare(b.month));
+      if (!records.length || month < records[0].month || month >= monthKey(now())) throw new RangeError("not a past month");
+      // A later month without its own record shows the one before it: give it one first, so it stays as it was.
+      const [year, number] = month.split("-").map(Number), next = monthKey(new Date(year, number, 1));
+      if (!records.some((m) => m.month === next)) records.push({ ...records.findLast((m) => m.month <= month), month: next });
+      d.history = [...records.filter((m) => m.month !== month), { month, income, expenses }]
+        .sort((a, b) => a.month.localeCompare(b.month));
+      const inMonth = (g) => g.date.startsWith(month);
+      d.gifts = d.gifts.filter((g) => !(inMonth(g) && removed.includes(g.id)))
+        .map((g) => (inMonth(g) ? { ...g, ...oneTime.find((e) => e.id === g.id), date: g.date } : g));
+      write(d);
     },
     async removeExpense(id) {
       const d = record(read()); // a first record must still include the expense being removed
@@ -198,6 +219,10 @@ export function createAccountStore(api) {
     async addExpense(expense) { return (await send("POST", "expenses", checkExpense(expense))).expense; },
     async updateExpense(id, expense) {
       return (await send("PUT", `expenses/${encodeURIComponent(id)}`, checkExpense(expense))).expense;
+    },
+    async saveMonth(correction) {
+      const { month, ...body } = checkMonth(correction);
+      await send("PUT", `history/${month}`, body);
     },
     async removeExpense(id) { await send("DELETE", `expenses/${encodeURIComponent(id)}`); },
     async listCategories() { return (await send("GET", "categories")).categories; },

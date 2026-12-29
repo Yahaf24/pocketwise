@@ -740,7 +740,8 @@ export async function initPlan() {
     setUpSettings(user);
     updateGift = setUpGift({ boxes: [$("gift"), $("home-gift")], dialog: $("gift-dialog"), today,
       record: (gift, button) => save(button, () => store.addGift(gift), t("ההוצאה נוספה."), (text) => say(text, "error")) });
-    renderReports = setUpReports(() => state, today);
+    renderReports = setUpReports(() => state, today, (record, button, showError) =>
+    save(button, () => store.saveMonth(record), t("הנתונים של החודש תוקנו."), showError));
     await load();
     say("");
     if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts

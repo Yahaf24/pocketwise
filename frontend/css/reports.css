@@ -48,4 +48,10 @@
 .report-history > li { border-top: 1px solid var(--line); padding: 12px 0; }
 .report-history h3 { margin: 0 0 6px; font-size: 16px; }
 .report-history summary { padding: 10px 0; cursor: pointer; } /* a list item, so it keeps its arrow */
-@media print { .report-history details:not([open]) { display: none; } }
+@media print { .report-history details:not([open]) { display: none; } }#report-which[hidden], #report-compare-pickers[hidden], #report-changes-title[hidden] { display: none; }
+.trend .income, .trend-legend .income::before { background: #0EA5E9; }
+.trend-bars span { width: 10px; }
+.report-months small { display: block; color: var(--muted); }
+#month-rows fieldset { display: grid; gap: 8px; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+#month-dialog select { font: 16px var(--font); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; min-height: 48px; padding: 0 12px; width: 100%; }
+@media print { #report-compare-pickers, #report-which { display: none !important; } }
