@@ -3,7 +3,8 @@
 import { t, locale } from "./i18n.js";
 import { formatMoney, parseAmount } from "./engine.js";
 import { CATEGORIES, categoryTile } from "./category-chart.js";
-import { byCategory, change, filterItems, inRange, monthSpending, monthSummary, periodRange, previousRange, total }
+import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary,
+  periodRange, previousRange, total }
   from "./reports-data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -34,6 +35,76 @@ function comparison(label, now, before) {
     : t("{name}: ירידה של {amount} ({percent}) לעומת התקופה הקודמת.", values));
 }
 
+const monthName = (iso, month = "long") =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { month, timeZone: "UTC" });
+
+/** "+₪310 (775%)", left to right inside Hebrew and Arabic. */
+function delta({ diff, percent }) {
+  if (!diff) return money(0);
+  const node = el("bdi", "", `${diff > 0 ? "+" : "−"}${formatMoney(Math.abs(diff))}${percent === null ? "" : ` (${Math.abs(percent)}%)`}`);
+  node.dir = "ltr";
+  return node;
+}
+
+const INSIGHTS = {
+  planReached: (v) => t("כל הכבוד! החודש חסכתם {amount}, לפי התוכנית או יותר.", v),
+  planLeft: (v) => t("נשאר לחסוך {amount} כדי להגיע לסכום המתוכנן החודש.", v),
+  saved: (v) => t("החודש חסכתם {amount}. כל צעד נחשב.", v),
+  spentLess: (v) => t("ההוצאות החד-פעמיות נמוכות ב-{amount} מהחודש הקודם.", v),
+  rise: (v) => t("נקודה לבדיקה: בקטגוריה {name} ההוצאות החד-פעמיות עלו ב-{amount} לעומת החודש הקודם.", v),
+  top: (v) => t("הקטגוריה הגדולה החודש: {name}, {amount} ({percent} מההוצאות).", v),
+  over: (v) => t("בקטגוריה {name} יצאו {amount} יותר מהתכנון. אפשר לעדכן את התקציב או לשים לב בהמשך.", v),
+  flexible: (v) => t("{amount} מההוצאות החודש גמישות ({percent}). אם תרצו לפנות כסף, אפשר להתחיל שם.", v),
+};
+
+/** Comparison between months, a chart of the last six, changes by category and what they suggest. */
+function renderTrends({ expenses, gifts: oneTime, contributions, plan, categoryBudgets }, today) {
+  const series = monthSeries(oneTime, contributions, today), current = series.at(-1);
+  const known = series.filter((m) => m.spent !== null || m.saved !== null);
+  const top = Math.max(1, ...known.flatMap((m) => [m.spent ?? 0, m.saved ?? 0]));
+  const compare = (now, before) => (now === null || before === null ? null
+    : { diff: now - before, percent: before ? Math.round((100 * (now - before)) / before) : null });
+
+  const detail = el("p", "chart-detail", t("לחצו על חודש כדי לראות את הפרטים."));
+  detail.setAttribute("aria-live", "polite");
+  const bar = (className, value) => {
+    const node = el("span", className);
+    node.style.height = `${(100 * (value ?? 0)) / top}%`;
+    return node;
+  };
+  const amount = (value) => (value === null ? t("אין נתונים") : formatMoney(value));
+  $("report-chart").replaceChildren(...series.map((m) => {
+    const text = t("{month}: הוצאות חד-פעמיות {spent}, חיסכון {saved}.",
+      { month: monthName(m.from), spent: amount(m.spent), saved: amount(m.saved) });
+    const group = el("button", "trend-month", el("span", "trend-bars", bar("spent", m.spent), bar("saved", m.saved)),
+      el("span", "trend-name", monthName(m.from, "short")));
+    group.type = "button";
+    group.setAttribute("aria-label", text);
+    group.addEventListener("click", () => { detail.textContent = text; });
+    return group;
+  }));
+  $("report-chart-detail").replaceChildren(detail);
+
+  const earlier = known.filter((m) => m !== current).reverse();
+  $("report-months-empty").hidden = earlier.length > 0;
+  $("report-months").hidden = !earlier.length;
+  const cell = (now, before) => { const c = compare(now, before); return el("td", "", c ? delta(c) : "—"); };
+  $("report-months").tBodies[0].replaceChildren(...earlier.map((m) =>
+    el("tr", "", el("th", "", monthName(m.from)), cell(current.spent, m.spent), cell(current.saved, m.saved))));
+
+  const range = periodRange("month", today);
+  const changes = categoryChanges(inRange(oneTime, range), inRange(oneTime, previousRange("month", range)));
+  const hasEarlier = inRange(oneTime, previousRange("month", range)).length > 0;
+  $("report-changes").replaceChildren(...(changes.length ? changes.map((c) => el("li", "", categoryTile(c.id),
+    el("span", "name", NAMES[c.id] ?? NAMES.other, el("small", "", c.diff > 0 ? t("עלייה") : t("ירידה"))), delta(c)))
+    : [el("li", "muted", hasEarlier ? t("אין שינוי לעומת החודש הקודם.") : t("אין מספיק נתונים להשוואה עם החודש הקודם."))]));
+
+  const found = insights({ expenses, oneTime, contributions, plan, budgets: categoryBudgets }, today);
+  $("report-insights").replaceChildren(...(found.length ? found.map((i) => el("li", "", INSIGHTS[i.type]({
+    name: NAMES[i.id] ?? "", amount: formatMoney(i.amount), percent: `${i.percent}%` })))
+    : [el("li", "muted", t("עוד אין מספיק נתונים לתובנות. אחרי שתוסיפו הוצאות או חיסכון הן יופיעו כאן."))]));
+}
+
 export function setUpReports(getState, today) {
   const period = () => {
     const kind = $("report-period").value;
@@ -43,6 +114,7 @@ export function setUpReports(getState, today) {
   const amountIn = (id) => ($(id).value.trim() ? parseAmount($(id).value.trim()) : null);
 
   function render() {
+    renderTrends(getState(), today());
     const { income, expenses, gifts: oneTime, contributions, plan } = getState();
     const range = period(), { kind, from, to } = range;
     $("report-custom").hidden = kind !== "custom";

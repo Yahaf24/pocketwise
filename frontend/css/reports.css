@@ -11,3 +11,17 @@
 .report-bar { grid-column: 2 / 4; height: 8px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
 .report-bar span { display: block; height: 100%; background: #4F46E5; }
 #report-search { scroll-margin-top: 8px; }
+.report-heading { margin: 24px 0 8px; }
+.report-insights { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.report-insights li { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; }
+.trend { display: flex; gap: 4px; }
+.trend-month { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-weight: 400; font-size: 12px; }
+.trend-bars { height: 140px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); }
+.trend-bars span { width: 14px; border-radius: 4px 4px 0 0; }
+.trend .spent, .trend-legend .spent::before { background: #4F46E5; }
+.trend .saved, .trend-legend .saved::before { background: #16A34A; }
+.trend-legend { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: 16px; font-size: 14px; }
+.trend-legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; }
+.report-months { width: 100%; border-collapse: collapse; font-size: 14px; }
+.report-months th, .report-months td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: start; }
+.report-months[hidden] { display: none; }
