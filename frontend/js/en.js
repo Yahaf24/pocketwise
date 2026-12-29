@@ -483,6 +483,7 @@ export const EN = {
   "חד-פעמית, בתאריך מסוים": "One time, on a date",
   "תאריך": "Date",
   "כולל ההוצאות החודשיות וההוצאות החד-פעמיות של החודש.": "Includes the monthly expenses and this month's one-time expenses.",
+  "היתרה כאן מתחשבת גם בהוצאות החד-פעמיות ובחיסכון של החודש, ולכן היא יכולה להיות שונה מהסכום הפנוי במסך הבית.": "The balance here also counts this month's one-time expenses and savings, so it can differ from the free amount on the home screen.",
   "כולל רק הוצאות חד-פעמיות עם תאריך. להוצאות החודשיות אין תאריך, ולכן הן מופיעות בדוח של החודש.": "Includes only dated one-time expenses. Monthly expenses have no date, so they appear in the month report.",
   "הוצאות בתקופה": "Spent in the period",
   "חיסכון שנרשם בתקופה": "Savings recorded in the period",

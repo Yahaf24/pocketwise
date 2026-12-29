@@ -1,7 +1,7 @@
 // The calculations of the reports screen (D21). Run: node --test "tests/js/*.test.js"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
+import { byCategory, categoryChanges, change, differsFromHome, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
   from "../../frontend/js/reports-data.js";
 
 test("week from Sunday, month and year, and the period before each", () => {
@@ -37,6 +37,16 @@ test("categories by size, and search by name, category and amount", () => {
 test("monthly summary", () => {
   const s = monthSummary({ income: 400000, expenses: monthly, oneTime: once, contributions: [{ amount: 20000, date: "2026-12-05" }], plan: null }, "2026-12-29");
   assert.deepEqual(s, { income: 400000, spent: 210000, saved: 20000, planned: null, left: 170000 });
+});
+
+test("the balance is explained only when it differs from the home page", () => {
+  const differs = (oneTime, contributions) =>
+    differsFromHome(monthSummary({ income: 400000, expenses: monthly, oneTime, contributions, plan: null }, "2026-12-29"), monthly);
+  const now = [{ amount: 15000, date: "2026-12-09" }], before = [{ amount: 15000, date: "2026-11-09" }];
+  assert.equal(differs([], []), false);
+  assert.equal(differs(before, before), false, "earlier months don't count");
+  assert.equal(differs(now, []), true);
+  assert.equal(differs([], now), true);
 });
 
 test("six months, oldest first; months before the first record are unknown, not zero", () => {

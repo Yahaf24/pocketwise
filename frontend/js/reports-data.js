@@ -62,6 +62,9 @@ export function monthSummary({ income, expenses, oneTime, contributions, plan },
   return { income, spent, saved, planned: plan?.monthly ?? null, left: income - spent - saved };
 }
 
+/** The home page shows a regular month: income less the monthly expenses, without one-time expenses or savings. */
+export const differsFromHome = (summary, expenses) => summary.left !== summary.income - total(expenses);
+
 /**
  * The last `count` months, oldest first. `spent` (one-time expenses) and `saved` are null in months before the
  * first record of that kind: nothing is known about them, which is not the same as zero.
