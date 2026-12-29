@@ -3,10 +3,13 @@
 /** Agorot as shekels with two decimals, built from the integer so no float is involved. */
 export const shekels = (agorot) => `${Math.trunc(agorot / 100)}.${String(agorot % 100).padStart(2, "0")}`;
 
+/** A difference, which may be below zero. */
+export const signedShekels = (agorot) => `${agorot < 0 ? "-" : ""}${shekels(Math.abs(agorot))}`;
+
 /** One cell. Text the user typed must never be read by Excel as a formula. */
 function cell(value) {
   let text = String(value ?? "");
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^[=+\-@\t\r]/.test(text) && !/^-\d+\.\d{2}$/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 

@@ -678,3 +678,25 @@ def test_a_guests_earlier_months_are_copied(rahaf):
     assert rahaf.post("/api/import", json=body).status_code == 201
     first, current = rahaf.get("/api/history").json["history"]
     assert first == past and current["income"] == 200000
+
+def test_correcting_a_past_month_changes_only_that_month(rahaf, sql, new_browser):
+    rahaf.put("/api/income", json={"income": 400000})
+    rahaf.post("/api/expenses", json=RENT)
+    sql("update monthly_history set month = date '2020-01-01'")
+    gift = {"id": "22222222-2222-4222-8222-222222222222", "name": "Shoes", "amount": 100, "date": "2020-01-10"}
+    other = {**gift, "id": "33333333-3333-4333-8333-333333333333", "date": "2020-02-10"}
+    for g in (gift, other):
+        assert rahaf.post("/api/gifts", json=g).status_code == 201
+    fix = {"income": 350000, "expenses": [], "oneTime": [{**gift, "amount": 90, "category": "clothes", "kind": "flexible"}]}
+    assert rahaf.put("/api/history/2020-01", json=fix).status_code == 200
+    first, second, current = rahaf.get("/api/history").json["history"]
+    assert (first["month"], first["income"], first["expenses"]) == ("2020-01", 350000, [])
+    assert (second["month"], second["income"], len(second["expenses"])) == ("2020-02", 400000, 1), "the next month stays"
+    assert current["income"] == 400000 and rahaf.get("/api/income").json == {"income": 400000}
+    assert [g["amount"] for g in rahaf.get("/api/gifts").json["gifts"]] == [90, 100]
+    # An expense from another month is not removed through this one.
+    assert rahaf.put("/api/history/2020-01", json={**fix, "oneTime": [], "removed": [other["id"], gift["id"]]}).status_code == 200
+    assert [g["id"] for g in rahaf.get("/api/gifts").json["gifts"]] == [other["id"]]
+    for month in (current["month"], "2019-12", "2999-01", "nonsense"):
+        assert rahaf.put(f"/api/history/{month}", json=fix).status_code == 400
+    assert new_browser().put("/api/history/2020-01", json=fix).status_code == 401

@@ -1,9 +1,9 @@
 // The calculations of the reports screen (D21). Run: node --test "tests/js/*.test.js"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthHistory, byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
+import { compareCategories, mergeHistory, periodItems, spendingOf, monthHistory, byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
   from "../../frontend/js/reports-data.js";
-import { shekels, toCsv } from "../../frontend/js/reports-export.js";
+import { shekels, signedShekels, toCsv } from "../../frontend/js/reports-export.js";
 
 test("week from Sunday, month and year, and the period before each", () => {
   assert.deepEqual(periodRange("week", "2026-12-29"), { from: "2026-12-27", to: "2027-01-02" });
@@ -72,4 +72,27 @@ test("month history: fixed and one-time apart, quiet months carried, nothing bef
   assert.deepEqual(list.map((m) => [m.month, m.income, m.fixed, m.once, m.spent, m.recorded]),
     [["2026-12", 2000, 0, 0, 0, true], ["2026-11", 1000, 300, 50, 350, false], ["2026-10", 1000, 300, 0, 300, true]]);
   assert.deepEqual(monthHistory([], [], "2026-12-29"), []);
+});
+test("the history reaches the reports: a past month, a year, the chart, categories and insights", () => {
+  const history = [{ month: "2026-10", income: 1000, expenses: [{ amount: 300, category: "rent" }] },
+    { month: "2026-12", income: 2000, expenses: [{ amount: 400, category: "rent" }] }];
+  const oneTime = [{ date: "2026-11-05", amount: 50, category: "food" }];
+  const months = monthHistory(history, oneTime, "2026-12-29");
+  const sum = (kind, range) => periodItems(kind, range, { expenses: history[1].expenses, oneTime }, months, "2026-12-29")
+    .reduce((s, e) => s + e.amount, 0);
+  assert.equal(sum("month", periodRange("month", "2026-11-01")), 350);
+  assert.equal(sum("year", periodRange("year", "2026-12-29")), 1050);
+  assert.equal(sum("custom", periodRange("month", "2026-11-01")), 50);
+  const series = mergeHistory(monthSeries(oneTime, [], "2026-12-29", 4), months);
+  assert.deepEqual(series.map((m) => [m.spent, m.income, m.full]), [[null, null, false], [300, 1000, true], [350, 1000, true], [400, 2000, true]]);
+  assert.deepEqual(compareCategories(spendingOf(months[1], oneTime), spendingOf(months[2], oneTime)).map((r) => [r.id, r.now, r.before, r.diff]),
+    [["food", 50, 0, 50], ["rent", 300, 300, 0]]);
+  const found = insights({ expenses: history[1].expenses, oneTime, contributions: [], plan: null, budgets: {},
+    lastMonth: spendingOf(months[1], oneTime) }, "2026-12-29");
+  assert.deepEqual(found.filter((i) => i.type.endsWith("All")).map((i) => [i.type, i.id, i.amount]), [["riseAll", "rent", 100]]);
+});
+
+test("a negative difference stays a number in Excel", () => {
+  assert.equal(signedShekels(-150), "-1.50");
+  assert.equal(toCsv([["-1.50", "-1+1"]]), "\uFEFF-1.50,'-1+1\r\n");
 });

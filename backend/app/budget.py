@@ -210,6 +210,40 @@ def list_history():
                             for r in rows])
 
 
+@bp.put("/history/<month>")
+def correct_month(month: str):
+    """Correct a month that is over (D22). Only that month changes: not the current budget and not other months."""
+    with connect() as conn:
+        user = require_user(conn)
+        body = json_body()
+        start, income, expenses = _past_month({**body, "month": month})
+        one_time = [_gift(g) for g in _list(body, "oneTime")]
+        removed = body.get("removed", [])
+        if not isinstance(removed, list):
+            raise ValidationError("removed", "a list is required")
+        removed = [_uuid({"id": value}) for value in removed]
+        _record_month(conn, user)
+        limits = conn.execute(f"select min(month) as first, {THIS_MONTH} as current from monthly_history where user_id = %s",
+                              (user["id"],)).fetchone()
+        if not limits or not limits["first"] or not limits["first"] <= start < limits["current"]:
+            raise ValidationError("month", "a month that is over and is in the history")
+        # A later month without its own record shows the one before it: give it one first, so it stays as it was.
+        conn.execute("insert into monthly_history (user_id, month, income_agorot, expenses)"
+                     " select user_id, (%(start)s::date + interval '1 month')::date, income_agorot, expenses"
+                     " from monthly_history where user_id = %(id)s and month <= %(start)s order by month desc limit 1"
+                     " on conflict (user_id, month) do nothing", {"id": user["id"], "start": start})
+        conn.execute("insert into monthly_history (user_id, month, income_agorot, expenses) values (%s, %s, %s, %s)"
+                     " on conflict (user_id, month) do update set income_agorot = excluded.income_agorot,"
+                     " expenses = excluded.expenses", (user["id"], start, income, Jsonb(expenses)))
+        in_month = "user_id = %s and id = %s and date_trunc('month', paid_on) = %s::date"
+        for gift_id, name, amount, _, category, kind in one_time:  # the date stays as it was
+            conn.execute(f"update gifts set name = %s, amount_agorot = %s, category = %s, kind = %s where {in_month}",
+                         (name, amount, category, kind, user["id"], gift_id, start))
+        for gift_id in removed:
+            conn.execute(f"delete from gifts where {in_month}", (user["id"], gift_id, start))
+    return jsonify(ok=True)
+
+
 @bp.get("/income")
 def get_income():
     with connect() as conn:

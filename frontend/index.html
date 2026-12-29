@@ -224,6 +224,9 @@
         <label for="report-from">מתאריך<input id="report-from" type="date"></label>
         <label for="report-to">עד תאריך<input id="report-to" type="date"></label>
       </div>
+      <label id="report-which" for="report-chosen-month">איזה חודש
+        <select id="report-chosen-month"></select>
+      </label>
       <p id="report-error" class="field-error" role="alert"></p>
       <div class="buttons report-download">
         <button type="button" id="report-pdf" class="primary">הורדת PDF</button>
@@ -280,9 +283,9 @@
         <section class="card">
           <h2>ששת החודשים האחרונים</h2>
           <div id="report-chart" class="trend"></div>
-          <ul class="trend-legend"><li class="spent">הוצאות חד-פעמיות</li><li class="saved">חיסכון</li></ul>
+          <ul class="trend-legend"><li class="income">הכנסות</li><li class="spent">הוצאות</li><li class="saved">חיסכון</li></ul>
           <div id="report-chart-detail"></div>
-          <p class="muted">התרשים כולל הוצאות חד-פעמיות וחיסכון. ההכנסות וההוצאות הקבועות מופיעות בהיסטוריה החודשית. החודש הנוכחי עוד לא הסתיים.</p>
+          <p class="muted">בחודשים שנשמרו בהיסטוריה מוצגים ההכנסות וכל ההוצאות. בחודשים שלפניה יש רק הוצאות חד-פעמיות. החודש הנוכחי עוד לא הסתיים.</p>
         </section>
       </div>
       <div>
@@ -290,13 +293,18 @@
           <h2>החודש לעומת חודשים קודמים</h2>
           <p id="report-months-empty" class="muted">אין מספיק נתונים להשוואה עם חודשים קודמים.</p>
           <table id="report-months" class="report-months">
-            <thead><tr><th>חודש</th><th>הוצאות חד-פעמיות</th><th>חיסכון</th></tr></thead>
+            <thead><tr><th>חודש</th><th>הכנסות</th><th>סך ההוצאות</th><th>חיסכון</th></tr></thead>
             <tbody></tbody>
           </table>
         </section>
         <section class="card">
-          <h2>שינויים לפי קטגוריה</h2>
-          <p class="muted">הוצאות חד-פעמיות, לעומת החודש הקודם.</p>
+          <h2>השוואת קטגוריות בין חודשים</h2>
+          <div id="report-compare-pickers" class="report-pair">
+            <label for="report-compare-a">חודש<select id="report-compare-a"></select></label>
+            <label for="report-compare-b">לעומת<select id="report-compare-b"></select></label>
+          </div>
+          <p id="report-changes-title"></p>
+          <p id="report-changes-note" class="muted"></p>
           <ul id="report-changes" class="expenses"></ul>
         </section>
       </div>
@@ -334,6 +342,23 @@
     </div>
   </section>
 </main>
+
+<dialog id="month-dialog" aria-labelledby="month-title">
+  <form id="month-form" novalidate>
+    <h2 id="month-title"></h2>
+    <p class="muted">התיקון משנה רק את החודש הזה. התקציב הנוכחי וחודשים אחרים לא משתנים.</p>
+    <label for="month-income">הכנסה בחודש הזה
+      <input id="month-income" inputmode="decimal" dir="ltr" autocomplete="off">
+    </label>
+    <div id="month-rows"></div>
+    <button type="button" id="month-add" class="secondary">הוספת הוצאה קבועה</button>
+    <p id="month-status" class="status error" role="alert"></p>
+    <div class="buttons">
+      <button type="submit" class="primary">שמירה</button>
+      <button type="button" id="month-cancel" class="secondary">ביטול</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="category-dialog" aria-labelledby="category-title">
   <form id="category-edit-form" novalidate>
