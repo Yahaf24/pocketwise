@@ -1,0 +1,28 @@
+/* Saving challenges and badges (D26) */
+#view-challenges { display: flex; flex-direction: column; gap: 20px; }
+.challenge-safe { background: var(--amber-soft); color: var(--amber-ink); border-radius: 12px; padding: 10px 14px; }
+.challenge-list, .badge-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.challenge { --c: var(--accent); display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface);
+  border: 1px solid var(--line); border-top: 6px solid var(--c); border-radius: 16px; }
+.challenge.flex { --c: #E8590C; }
+.challenge.count { --c: #C2255C; }
+.challenge.streak { --c: #0C8599; }
+.challenge.check { --c: var(--amber); }
+.challenge > button { margin-top: auto; }
+.challenge-head { display: flex; align-items: center; gap: 12px; }
+.challenge-head small { display: block; color: var(--muted); }
+.challenge-picture { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 26px;
+  background: color-mix(in srgb, var(--c) 16%, transparent); }
+.challenge-percent { margin-inline-start: auto; font-size: 22px; font-weight: 800; }
+.challenge-bar { height: 12px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+.challenge-bar span { display: block; height: 100%; border-radius: 999px; background: var(--c); transition: width .6s ease; }
+.badge-list { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.badge { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 14px 8px;
+  border: 2px dashed var(--line); border-radius: 16px; }
+.badge small { color: var(--muted); font-size: 12px; }
+.badge-picture { font-size: 34px; line-height: 1.2; filter: grayscale(1); opacity: .45; }
+.badge.earned { border: 2px solid var(--amber); background: var(--amber-soft); }
+.badge.earned .badge-picture { filter: none; opacity: 1; }
+.badge.earned small { color: var(--amber-ink); }
+@media (max-width: 420px) { nav a { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { .challenge-bar span { transition: none; } }

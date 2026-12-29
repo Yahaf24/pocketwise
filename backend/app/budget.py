@@ -259,6 +259,66 @@ def _save_wish(conn, user: dict, wish: tuple) -> None:
                  " notify = excluded.notify, image = excluded.image", (user["id"], *wish))
 
 
+MAX_CHALLENGES = 200
+CHALLENGE_TYPES = ("save", "flex", "count", "streak", "check")
+
+
+def _challenge(body: dict) -> tuple:
+    kind, period, name, checkins = body.get("type"), body.get("period"), body.get("name"), body.get("checkins", [])
+    if kind not in CHALLENGE_TYPES or period not in ("week", "month"):
+        raise ValidationError("type", "a known kind and period")
+    if name is not None:
+        name = _name(body)
+    if not isinstance(checkins, list) or len(checkins) > 31:
+        raise ValidationError("checkins", "a short list of dates")
+    completed = body.get("completedOn")
+    return (_uuid(body), kind, period, name, _agorot(body, "target", minimum=1), parse_date(body.get("start"), "start"),
+            None if completed is None else parse_date(completed, "completedOn"),
+            sorted({parse_date(day, "checkins") for day in checkins}))
+
+
+def _save_challenge(conn, user: dict, challenge: tuple) -> None:
+    """A new challenge, or progress on one: only the check-ins and the completion day change afterwards."""
+    conn.execute("insert into challenges (user_id, id, type, period, name, target, start_on, completed_on, checkins)"
+                 " values (%s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict (user_id, id) do update set"
+                 " checkins = excluded.checkins, completed_on = coalesce(challenges.completed_on, excluded.completed_on)",
+                 (user["id"], *challenge))
+
+
+@bp.get("/challenges")
+def list_challenges():
+    with connect() as conn:
+        rows = conn.execute("select id, type, period, name, target, start_on, completed_on, checkins from challenges"
+                            " where user_id = %s order by created_at, id", (require_user(conn)["id"],)).fetchall()
+    return jsonify(challenges=[
+        {"id": r["id"], "type": r["type"], "period": r["period"], "name": r["name"], "target": r["target"],
+         "start": r["start_on"].isoformat(), "completedOn": r["completed_on"] and r["completed_on"].isoformat(),
+         "checkins": [day.isoformat() for day in r["checkins"]]} for r in rows])
+
+
+@bp.put("/challenges/<uuid:challenge_id>")
+def save_challenge(challenge_id: UUID):
+    with connect() as conn:
+        user = require_user(conn)
+        challenge = _challenge({**json_body(), "id": str(challenge_id)})
+        count = conn.execute("select count(*) as n from challenges where user_id = %s and id <> %s",
+                             (user["id"], challenge_id)).fetchone()["n"]
+        if count >= MAX_CHALLENGES:
+            raise ValidationError("challenges", "too many")
+        _save_challenge(conn, user, challenge)
+    return jsonify(ok=True)
+
+
+@bp.delete("/challenges/<uuid:challenge_id>")
+def remove_challenge(challenge_id: UUID):
+    with connect() as conn:
+        removed = conn.execute("delete from challenges where id = %s and user_id = %s",
+                               (challenge_id, require_user(conn)["id"])).rowcount
+    if not removed:
+        raise ApiError(404, "not_found")
+    return jsonify(ok=True)
+
+
 @bp.get("/wishlist")
 def list_wishes():
     with connect() as conn:
@@ -691,6 +751,7 @@ def import_budget():
         history = [_past_month(m) for m in _list(body, "history")]
         extra = [(_extra_goal(g), [_contribution(c) for c in _list(g, "contributions")]) for g in _list(body, "extraGoals")]
         wishes = [_wish(w) for w in _list(body, "wishlist")[:MAX_WISHES]]
+        challenges = [_challenge(c) for c in _list(body, "challenges")[:MAX_CHALLENGES]]
         style = body.get("goalStyle")
         if style is not None:
             if not isinstance(style, dict):
@@ -732,6 +793,8 @@ def import_budget():
                          " on conflict (user_id, id) do nothing", (user["id"], ids, amounts, dates))
         if goal and style:
             conn.execute("update goals set colour = %s, icon = %s, priority = %s where user_id = %s", (*style, user["id"]))
+        for challenge in challenges:
+            _save_challenge(conn, user, challenge)
         for wish in wishes:
             _save_wish(conn, user, wish)
         for extra_goal, savings in extra:
