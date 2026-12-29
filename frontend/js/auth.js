@@ -3,7 +3,7 @@
 // so a user stays logged in on this browser until they log out (up to 30 days).
 //
 // createApi(fetch) talks to the server; createAuth(api) holds the logic, so tests can pass a fake api.
-// getAuth() returns null when the site has no accounts server (for example on GitHub Pages): guest mode only.
+// getSession() gives auth: null when the site has no accounts server (for example on GitHub Pages): guest mode only.
 
 import { t } from "./i18n.js";
 import { checkEmail, checkPassword, checkUsername, friendlyAuthError } from "./auth-validation.js";
@@ -72,13 +72,11 @@ export function createAuth(api) {
   };
 }
 
-let cached;
-/** The app's auth object, or null when this site has no accounts server (guest mode only). */
-export async function getAuth(api = createApi()) {
-  if (cached) return cached;
+/** { auth, user } for the current visitor, with one request. `user` is null for a guest, and `auth` is null when this
+ *  site has no accounts server (guest mode only). Throws when the server can't answer. */
+export async function getSession(api = createApi()) {
   const { status, data } = await api("GET", "me");
-  if (status !== 0 && !data) return null; // a static host answers with an HTML "not found" page
+  if (status !== 0 && !data) return { auth: null, user: null }; // a static host answers with an HTML "not found" page
   if (status !== 200) throw new Error(friendlyAuthError(data.error));
-  cached = createAuth(api);
-  return cached;
+  return { auth: createAuth(api), user: data.user };
 }

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername, friendlyAuthError } from "../../frontend/js/auth-validation.js";
-import { createApi, createAuth, getAuth } from "../../frontend/js/auth.js";
+import { createApi, createAuth, getSession } from "../../frontend/js/auth.js";
 import { createAccountStore, createGuestStore, getStore, hasBudget } from "../../frontend/js/storage.js";
 
 // ---------- fake server ----------
@@ -67,13 +67,13 @@ test("no internet gives a friendly message instead of a crash", async () => {
 
 test("a site without a server (GitHub Pages) stays in guest mode", async () => {
   const page404 = async () => new Response("<html>Not found</html>", { status: 404, headers: { "Content-Type": "text/html" } });
-  assert.equal(await getAuth(createApi(page404, "https://site.test/api/")), null);
+  assert.deepEqual(await getSession(createApi(page404, "https://site.test/api/")), { auth: null, user: null });
 });
 
 test("a server problem is reported, not treated as guest mode", async () => {
   const down = fakeApi({ "GET me": [503, { error: "unavailable" }] });
-  await assert.rejects(getAuth(down), /לא זמין/);
-  await assert.rejects(getStore(createAuth(down)), /לא זמין/);
+  await assert.rejects(getSession(down), /לא זמין/);
+  await assert.rejects(createAuth(down).getUser(), /לא זמין/);
 });
 
 // ---------- auth flow ----------
@@ -186,9 +186,13 @@ test("guest and account stores have the same methods", () => {
 
 test("getStore: guest when not logged in, account when logged in", async () => {
   globalThis.localStorage = memoryStorage();
-  assert.equal((await getStore(null)).mode, "guest");
-  assert.equal((await getStore(createAuth(fakeApi()))).mode, "guest");
-  assert.equal((await getStore(createAuth(fakeApi({ "GET me": [200, { user: USER }] })))).mode, "account");
+  assert.equal(getStore({ auth: null, user: null }).mode, "guest");
+  assert.equal(getStore(await getSession(fakeApi())).mode, "guest");
+  const api = fakeApi({ "GET me": [200, { user: USER }] });
+  const session = await getSession(api);
+  assert.deepEqual(session.user, USER);
+  assert.equal(getStore(session).mode, "account");
+  assert.equal(api.calls.length, 1, "opening a page asks who is logged in only once, because each request takes time");
 });
 
 test("an expense can be edited, as a guest and in an account", async () => {
