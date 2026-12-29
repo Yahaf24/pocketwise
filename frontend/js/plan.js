@@ -11,6 +11,8 @@ import { setUpGift } from "./gift.js";
 import { goalMeter, meterFacts } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
 import { monthSplit, renderMonthDonut } from "./month-donut.js";
+import { setUpReports } from "./reports.js";
+import { monthSpending } from "./reports-data.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { advise, setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
@@ -20,7 +22,7 @@ const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const VIEWS = ["home", "budget", "goal", "settings"];
+const VIEWS = ["home", "budget", "goal", "reports", "settings"];
 const CATEGORY_NAMES = Object.fromEntries(CATEGORIES);
 
 let store;
@@ -31,6 +33,8 @@ let copyDeclined = false; // the user said "not now", so don't offer again in th
 let editing = null; // the expense open in the window, or null when adding a new one
 let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], fingerprint: "" };
 let updateGift = () => {};
+let renderReports = () => {};
+let onceId = null; // made when the expense window opens, so a double click is recorded once
 
 /** Today in the user's own time zone. */
 function today() {
@@ -126,11 +130,12 @@ const giftsThisMonth = () => thisMonth(state.gifts).reduce((sum, gift) => sum + 
 /** Free money this month after expenses, what was saved and presents already bought. The goal is reached, so no plan. */
 const freeNow = () => advise(0, { ...budgetNow(), goal: null, plan: null, spentOnce: giftsThisMonth() }, today()).left;
 
-/** Presents that were recorded: one-time, so they are not part of the monthly expenses. */
+/** One-time expenses, presents included: dated, so they are not part of the monthly expenses. */
 function renderOneTime(gifts) {
   $("one-time").hidden = !gifts.length;
   $("one-time-list").replaceChildren(...[...gifts].reverse().map((gift) => {
-    const row = el("li", "", el("span", "name", gift.name, el("small", "", showDate(gift.date))), money(gift.amount));
+    const row = el("li", "", categoryTile(gift.category), el("span", "name", gift.name,
+      el("small", "", `${showDate(gift.date)} · ${CATEGORY_NAMES[gift.category]}`)), money(gift.amount));
     const remove = el("button", "edit", icon("remove"));
     remove.type = "button";
     remove.setAttribute("aria-label", t("הסרת ההוצאה {name}", { name: gift.name }));
@@ -179,7 +184,7 @@ function render() {
   $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
-  const usage = categoryRows(expenses, state.categoryBudgets);
+  const usage = categoryRows(monthSpending(expenses, state.gifts, today()), state.categoryBudgets);
   renderCategoryChart($("category-chart"), usage);
   const alerts = usage.filter((row) => row.status === "near" || row.status === "over");
   $("home-alerts").hidden = !alerts.length;
@@ -195,6 +200,7 @@ function render() {
   $("home-add-saving").hidden = $("savings").hidden = !goal;
   $("home-goal-link").textContent = goal ? t("ליעד שלי") : t("הגדרת יעד");
   renderOneTime(state.gifts);
+  renderReports();
   $("edit-goal").hidden = !goal; // without a goal the form is already the first thing to fill in
   if (!goal) {
     updateGift({ achieved: false });
@@ -477,8 +483,13 @@ function openExpense(expense) {
   $("expense-form").elements.kind.value = expense?.kind ?? "essential";
   $("expense-form").elements.category.value = expense?.category ?? "other";
   $("expense-remove").hidden = !expense;
+  onceId = crypto.randomUUID();
+  $("expense-when").hidden = Boolean(expense); // an existing monthly expense stays monthly
+  $("expense-form").elements.when.value = "monthly";
+  $("expense-date-field").hidden = true;
+  $("expense-date").value = $("expense-date").max = today();
   $("expense-status").textContent = "";
-  validate([[$("expense-name"), ""], [$("expense-amount"), ""]]);
+  validate([[$("expense-name"), ""], [$("expense-amount"), ""], [$("expense-date"), ""]]);
   $("expense-dialog").showModal();
   // A new expense starts at the top of the list; an edited one shows its own category.
   if (expense) $("expense-categories").querySelector("input:checked")?.parentElement.scrollIntoView({ block: "nearest" });
@@ -537,19 +548,24 @@ function setUpForms() {
 
   onSubmit("expense-form", (form, button) => {
     const name = $("expense-name").value.trim(), amount = parseAmount($("expense-amount").value);
+    const once = form.elements.when.value === "once", date = $("expense-date").value;
     if (!validate([[$("expense-name"), name ? "" : t("צריך לתת שם להוצאה.")],
-      [$("expense-amount"), amount === null ? AMOUNT_HELP : ""]])) return;
+      [$("expense-amount"), amount === null ? AMOUNT_HELP : once && amount === 0 ? t("הסכום צריך להיות גדול מ-0.") : ""],
+      [$("expense-date"), !once || (DATE.test(date) && date <= today()) ? "" : t("צריך לבחור את התאריך של היום או תאריך שעבר.")]])) return;
     const expense = { name, amount, kind: form.elements.kind.value, category: form.elements.category.value }, id = editing?.id;
-    saveExpense(button, () => (id ? store.updateExpense(id, expense) : store.addExpense(expense)), id ? t("ההוצאה עודכנה.") : t("ההוצאה נוספה."), expense.category);
+    saveExpense(button, () => (once ? store.addGift({ ...expense, id: onceId, date }) : id ? store.updateExpense(id, expense) : store.addExpense(expense)), id ? t("ההוצאה עודכנה.") : t("ההוצאה נוספה."), expense.category);
   });
   const saveExpense = async (button, action, done, category) => {
     if (!await save(button, action, done, (text) => { $("expense-status").textContent = text; })) return;
     $("expense-dialog").close();
     // Warn right away when this expense brought its category close to the budget, or over it.
-    const row = categoryRows(state.expenses, state.categoryBudgets).find((r) => r.id === category);
+    const row = categoryRows(monthSpending(state.expenses, state.gifts, today()), state.categoryBudgets).find((r) => r.id === category);
     if (row?.status === "near" || row?.status === "over") say(`${done} ${sentence(row)}`);
   };
   $("add-expense").addEventListener("click", () => openExpense(null));
+  $("expense-form").addEventListener("change", (event) => {
+    if (event.target.name === "when") $("expense-date-field").hidden = event.target.value !== "once";
+  });
   $("expense-cancel").addEventListener("click", () => $("expense-dialog").close());
   $("expense-remove").addEventListener("click", (event) =>
     saveExpense(event.currentTarget, () => store.removeExpense(editing.id), t("ההוצאה הוסרה.")));
@@ -651,6 +667,7 @@ export async function initPlan() {
     setUpSettings(user);
     updateGift = setUpGift({ boxes: [$("gift"), $("home-gift")], dialog: $("gift-dialog"), today,
       record: (gift, button) => save(button, () => store.addGift(gift), t("ההוצאה נוספה."), (text) => say(text, "error")) });
+    renderReports = setUpReports(() => state, today);
     await load();
     say("");
     if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts
