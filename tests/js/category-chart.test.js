@@ -1,7 +1,8 @@
 // Planned against actual per category (D19). Run: node --test "tests/js/*.test.js"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { categoryRows } from "../../frontend/js/category-chart.js";
+import { readFileSync } from "node:fs";
+import { CATEGORIES, categoryRows } from "../../frontend/js/category-chart.js";
 
 const rows = (expenses, budgets) => Object.fromEntries(categoryRows(expenses, budgets).map((r) => [r.id, r]));
 
@@ -14,4 +15,15 @@ test("ok, near the limit, over it, and no budget", () => {
 
 test("a category with nothing in it is not shown", () => {
   assert.deepEqual(categoryRows([], {}), []);
+});
+
+test("every category has one id, an icon, and is accepted by the browser store and the server", () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+  const ids = CATEGORIES.map(([id]) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  const [icons, store, server] = ["frontend/img/icons.svg", "frontend/js/storage.js", "backend/app/budget.py"].map(read);
+  for (const id of ids) {
+    assert.ok(icons.includes(`id="cat-${id}"`), `icon ${id}`);
+    for (const list of [store, server]) assert.ok(list.match(/CATEGORIES = [\[(]([^\])]*)/)[1].includes(`"${id}"`), id);
+  }
 });

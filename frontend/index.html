@@ -67,6 +67,11 @@
         <h2 id="donut-title">סקירה חודשית</h2>
         <div id="month-donut" class="stack-small"></div>
       </section>
+      <section id="home-alerts" class="card" aria-labelledby="alerts-title" hidden>
+        <h2 id="alerts-title">התראות תקציב</h2>
+        <div id="home-alerts-list" class="stack-small"></div>
+        <a class="button secondary" href="#budget">לכל התקציב</a>
+      </section>
       <section id="home-gift" class="card" hidden></section>
       <div class="columns">
         <section class="card" aria-labelledby="home-goal-title">
@@ -234,9 +239,10 @@
       <input id="expense-amount" name="amount" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="expense-amount-error">
       <span id="expense-amount-error" class="field-error"></span>
     </label>
-    <label for="expense-category">קטגוריה
-      <select id="expense-category" name="category"></select>
-    </label>
+    <fieldset>
+      <legend>קטגוריה</legend>
+      <div id="expense-categories" class="picker"></div>
+    </fieldset>
     <fieldset>
       <legend>סוג</legend>
       <label class="choice"><input type="radio" name="kind" value="essential" checked> חיונית (שכר דירה, אוכל)</label>
