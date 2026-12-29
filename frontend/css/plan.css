@@ -88,6 +88,13 @@ dd { margin: 0; font-weight: 700; }
 .meter-pace { border-top: 1px solid var(--line); padding-top: 10px; justify-content: flex-start; gap: 10px 40px; }
 .progress { height: 14px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.compare { padding: 14px 10px; }
+.compare table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.compare caption { text-align: start; font-weight: 700; font-size: 17px; margin-bottom: 8px; }
+.compare th, .compare td { text-align: start; vertical-align: top; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.compare thead th { color: var(--muted); font-size: 13px; }
+.compare tbody tr:last-child > * { border-bottom: 0; }
+.compare small { display: block; color: var(--muted); font-weight: 400; }
 .alternative h3 { margin: 0; font-size: 17px; }
 .alternative button { align-self: flex-start; }
 
