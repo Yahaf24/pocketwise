@@ -179,3 +179,11 @@ Built 29 Dec 2026, on the request to manage goals side by side. This replaces "o
 - Archiving keeps the goal and its savings. Archiving the first goal moves it to the other goals; its plan and rejections end.
 - A goal is completed when saved >= target; its date is the saving that reached it.
 - Home page, "is it worth buying?" and reports count the savings of all goals.
+## D24 (Proposed): checking a purchase, and the wishlist
+
+Built 29 Dec 2026. Checking a price and keeping a wish change nothing in the budget.
+- Free money before = advise() (D16) with all goals set aside. Green: the price fits it. Orange: it fits what is left after expenses and money already saved this month, so it takes from the saving. Red: more than that.
+- What is missing is taken from the least important goal that gets money; its delay is missing / its monthly amount, rounded up.
+- Estimated date: missing / (balance - what all goals ask), in months. None when nothing is left over.
+- A purchase is recorded only after confirmation, as a one-time expense with the id of the check or the wish, so it is recorded once. A goal made for it has the same id: that part is not taken from the free money again, and the goal moves to the archive.
+- The alert is shown inside the app (no push or email, rule 8). Pictures are shrunk to at most 24,000 characters.
