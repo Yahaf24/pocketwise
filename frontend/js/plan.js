@@ -186,6 +186,7 @@ function render() {
   $("home-add-saving").hidden = $("savings").hidden = !goal;
   $("home-goal-link").textContent = goal ? t("ליעד שלי") : t("הגדרת יעד");
   renderOneTime(state.gifts);
+  $("edit-goal").hidden = !goal; // without a goal the form is already the first thing to fill in
   if (!goal) {
     updateGift({ achieved: false });
     $("answer").replaceChildren(el("p", "muted", t("אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן.")));
@@ -521,6 +522,12 @@ function setUpForms() {
     const contribution = { id: savingId, amount, date };
     if (await save(button, () => store.addContribution(contribution), t("החיסכון נוסף. כל הכבוד!"),
       (text) => { $("saving-status").textContent = text; })) $("saving-dialog").close();
+  });
+
+  // The goal form sits below the results on a phone, so this button goes straight to it.
+  $("edit-goal").addEventListener("click", () => {
+    $("goal-form").scrollIntoView({ block: "start" });
+    $("goal-name").focus({ preventScroll: true });
   });
 
   $("cuts-cancel").addEventListener("click", () => $("cuts-dialog").close());

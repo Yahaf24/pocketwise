@@ -24,6 +24,8 @@ nav a[aria-current] { color: var(--accent); background: var(--accent-soft); }
 }
 #status { position: sticky; top: 10px; z-index: 10; }
 
+.edit-goal { align-self: flex-start; }
+#goal-form { scroll-margin-top: 16px; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; border-radius: 999px;
           border: 2px solid var(--accent); font-weight: 600; text-decoration: none; }
 button .icon { width: 20px; height: 20px; vertical-align: -5px; margin-inline-end: 6px; }
