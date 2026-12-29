@@ -3,7 +3,7 @@
 // The goal changes only when the user saves the form or confirms an alternative (CLAUDE.md rules 3 and 4).
 
 import { lang, locale, t } from "./i18n.js";
-import { getAuth } from "./auth.js";
+import { getSession } from "./auth.js";
 import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { CATEGORIES, categoryRows, renderCategoryChart } from "./category-chart.js";
@@ -578,13 +578,14 @@ async function saveExample() {
 
 export async function initPlan() {
   try {
-    const auth = await getAuth();
-    const user = auth ? await auth.getUser() : null;
-    store = await getStore(auth);
+    const { auth, user } = await getSession();
+    store = getStore({ auth, user });
+    if (user) say(t("טוענים את הנתונים שלכם…")); // a slow connection shouldn't look like an empty page
     setUpSettings(user);
     updateGift = setUpGift({ boxes: [$("gift"), $("home-gift")], dialog: $("gift-dialog"), today,
       record: (gift, button) => save(button, () => store.addGift(gift), t("ההוצאה נוספה."), (text) => say(text, "error")) });
     await load();
+    say("");
     if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts
     setUpPurchase(() => ({ ...budgetNow(), spentOnce: giftsThisMonth() }), today);
   } catch (e) {

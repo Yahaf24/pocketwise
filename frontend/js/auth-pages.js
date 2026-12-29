@@ -2,7 +2,7 @@
 // Messages are shown in #status (role="status", read out by screen readers); field errors under each field.
 
 import { t } from "./i18n.js";
-import { getAuth } from "./auth.js";
+import { getSession } from "./auth.js";
 import { checkEmail, checkPassword, checkPasswordsMatch, checkUsername } from "./auth-validation.js";
 import { getStore } from "./storage.js";
 
@@ -40,8 +40,8 @@ async function busy(form, fn) {
 async function authOrGuest(form, injected) {
   let reason = t("באתר הזה אין חשבונות. אפשר להמשיך להשתמש ב-PocketWise כאורח, והנתונים יישמרו בדפדפן הזה.");
   try {
-    const auth = injected ?? await getAuth();
-    if (auth) return { auth, user: await auth.getUser() };
+    const session = injected ? { auth: injected, user: await injected.getUser() } : await getSession();
+    if (session.auth) return session;
   } catch (e) {
     reason = e.message;
   }
@@ -131,7 +131,7 @@ export async function initAccount(injected) {
     });
   });
   try {
-    const store = await getStore(auth);
+    const store = getStore(session);
     const [income, expenses] = await Promise.all([store.getIncome(), store.listExpenses()]);
     $("summary").textContent = t("הוצאות שמורות בחשבון: {n}. ", { n: expenses.length }) + (income ? t("ההכנסה החודשית שמורה.") : t("עוד לא הוזנה הכנסה חודשית."));
   } catch (e) {
