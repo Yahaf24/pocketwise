@@ -255,6 +255,37 @@
         </section>
       </div>
     </div>
+    <h2 class="report-heading">מגמות לאורך החודשים</h2>
+    <div class="columns">
+      <div>
+        <section class="card">
+          <h2>תובנות אישיות</h2>
+          <ul id="report-insights" class="report-insights"></ul>
+        </section>
+        <section class="card">
+          <h2>ששת החודשים האחרונים</h2>
+          <div id="report-chart" class="trend"></div>
+          <ul class="trend-legend"><li class="spent">הוצאות חד-פעמיות</li><li class="saved">חיסכון</li></ul>
+          <div id="report-chart-detail"></div>
+          <p class="muted">להוצאות החודשיות ולהכנסות אין עדיין היסטוריה, ולכן הן לא מושוות. החודש הנוכחי עוד לא הסתיים.</p>
+        </section>
+      </div>
+      <div>
+        <section class="card">
+          <h2>החודש לעומת חודשים קודמים</h2>
+          <p id="report-months-empty" class="muted">אין מספיק נתונים להשוואה עם חודשים קודמים.</p>
+          <table id="report-months" class="report-months">
+            <thead><tr><th>חודש</th><th>הוצאות חד-פעמיות</th><th>חיסכון</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </section>
+        <section class="card">
+          <h2>שינויים לפי קטגוריה</h2>
+          <p class="muted">הוצאות חד-פעמיות, לעומת החודש הקודם.</p>
+          <ul id="report-changes" class="expenses"></ul>
+        </section>
+      </div>
+    </div>
   </section>
 
   <section id="view-settings" class="view" hidden>

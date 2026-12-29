@@ -61,3 +61,52 @@ export function monthSummary({ income, expenses, oneTime, contributions, plan },
   const saved = total(inRange(contributions, periodRange("month", today)));
   return { income, spent, saved, planned: plan?.monthly ?? null, left: income - spent - saved };
 }
+
+/**
+ * The last `count` months, oldest first. `spent` (one-time expenses) and `saved` are null in months before the
+ * first record of that kind: nothing is known about them, which is not the same as zero.
+ */
+export function monthSeries(oneTime, contributions, today, count = 6) {
+  const [y, m] = parts(today);
+  const first = (items) => items.map((item) => item.date).sort()[0];
+  const starts = { spent: first(oneTime), saved: first(contributions) };
+  return Array.from({ length: count }, (_, i) => {
+    const range = periodRange("month", iso(utc(y, m - (count - 1 - i), 1)));
+    const sum = (items, start) => (start && start <= range.to ? total(inRange(items, range)) : null);
+    return { ...range, spent: sum(oneTime, starts.spent), saved: sum(contributions, starts.saved) };
+  });
+}
+
+/** Categories whose spending went up or down, the biggest change first. Empty without earlier records. */
+export function categoryChanges(now, before) {
+  if (!before.length) return [];
+  const amounts = (items) => new Map(byCategory(items).map((group) => [group.id, group.amount]));
+  const a = amounts(now), b = amounts(before);
+  return [...new Set([...a.keys(), ...b.keys()])].map((id) => {
+    const current = a.get(id) ?? 0, earlier = b.get(id) ?? 0, diff = current - earlier;
+    return { id, diff, percent: earlier ? Math.round((100 * diff) / earlier) : null };
+  }).filter((row) => row.diff).sort((x, y2) => Math.abs(y2.diff) - Math.abs(x.diff));
+}
+
+/** What can be said about this month from what was recorded. Each item is { type, id?, amount?, percent? }. */
+export function insights({ expenses, oneTime, contributions, plan, budgets }, today) {
+  const range = periodRange("month", today), before = previousRange("month", range);
+  const items = monthSpending(expenses, oneTime, today), spent = total(items);
+  const saved = total(inRange(contributions, range));
+  const list = [];
+  if (plan) list.push(saved >= plan.monthly ? { type: "planReached", amount: saved } : { type: "planLeft", amount: plan.monthly - saved });
+  else if (saved) list.push({ type: "saved", amount: saved });
+  const compared = change(inRange(oneTime, range), inRange(oneTime, before));
+  if (compared?.diff < 0) list.push({ type: "spentLess", amount: -compared.diff });
+  const rise = categoryChanges(inRange(oneTime, range), inRange(oneTime, before)).find((row) => row.diff > 0);
+  if (rise) list.push({ type: "rise", id: rise.id, amount: rise.diff });
+  const groups = byCategory(items);
+  if (spent) list.push({ type: "top", id: groups[0].id, amount: groups[0].amount, percent: Math.round((100 * groups[0].amount) / spent) });
+  for (const group of groups) {
+    const planned = budgets[group.id];
+    if (planned > 0 && group.amount > planned) list.push({ type: "over", id: group.id, amount: group.amount - planned });
+  }
+  const flexible = total(items.filter((e) => e.kind === "flexible"));
+  if (flexible) list.push({ type: "flexible", amount: flexible, percent: Math.round((100 * flexible) / spent) });
+  return list;
+}
