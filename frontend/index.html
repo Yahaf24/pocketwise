@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/plan.css">
 <link rel="stylesheet" href="css/category-chart.css">
 <link rel="stylesheet" href="css/gift.css">
+<link rel="stylesheet" href="css/home.css">
 </head>
 <body class="app">
 <header class="top">
@@ -27,7 +28,10 @@
   <div id="status" role="status" aria-live="polite" class="status"></div>
 
   <section id="view-home" class="view" hidden>
-    <h1 tabindex="-1" id="greeting">הבית שלי</h1>
+    <div class="home-head">
+      <h1 tabindex="-1" id="greeting">הבית שלי</h1>
+      <p id="month-label" class="month"></p>
+    </div>
     <div id="copy-offer" class="card" hidden>
       <h2>להעתיק את התקציב מהדפדפן לחשבון?</h2>
       <p id="copy-text"></p>
@@ -43,11 +47,22 @@
         <button id="fill-example" type="button" class="secondary">לראות דוגמה</button></div>
     </div>
     <div id="overview" class="stack" hidden>
-      <section class="hero" aria-labelledby="balance-title">
-        <h2 id="balance-title">פנוי לי בכל חודש</h2>
-        <p id="balance"></p>
-        <p id="balance-after" hidden></p>
-      </section>
+      <div class="stats">
+        <section class="hero" aria-labelledby="balance-title">
+          <h2 id="balance-title">פנוי לי בכל חודש</h2>
+          <p id="balance"></p>
+          <p id="balance-after" hidden></p>
+        </section>
+        <div class="stat income"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#income"/></svg></span><h2>סך ההכנסות</h2><p id="stat-income"></p></div>
+        <div class="stat spent"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#budget"/></svg></span><h2>סך ההוצאות</h2><p id="stat-expenses"></p></div>
+        <div class="stat saved"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#goal"/></svg></span><h2>החיסכון שלי</h2><p id="stat-saved"></p></div>
+      </div>
+      <div class="quick" role="group" aria-label="פעולות מהירות">
+        <button id="qa-expense" type="button"><span><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg></span>הוספת הוצאה</button>
+        <button id="qa-income" type="button"><span><svg class="icon" aria-hidden="true"><use href="img/icons.svg#income"/></svg></span>עדכון הכנסה</button>
+        <button id="qa-saving" type="button"><span><svg class="icon" aria-hidden="true"><use href="img/icons.svg#goal"/></svg></span>הוספת חיסכון</button>
+        <button id="qa-goal" type="button"><span><svg class="icon" aria-hidden="true"><use href="img/icons.svg#edit"/></svg></span><b id="qa-goal-text">עריכת היעד</b></button>
+      </div>
       <section class="card" aria-labelledby="donut-title">
         <h2 id="donut-title">סקירה חודשית</h2>
         <div id="month-donut" class="stack-small"></div>

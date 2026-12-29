@@ -1,0 +1,95 @@
+/* The home page's look. Everything is scoped to #view-home, so the other screens don't change.
+   Indigo and lavender are PocketWise's colours; soft green is for saving. */
+#view-home { --lavender: #EEEAFE; --mint: #E3F6EE; --mint-ink: #12704F; --rose: #FCEBE5; --rose-ink: #A8431F;
+             --shadow: 0 1px 2px rgb(30 27 75 / .05), 0 10px 28px rgb(67 56 202 / .09); gap: 20px; }
+@media (prefers-color-scheme: dark) {
+  #view-home { --lavender: #2A2A57; --mint: #15372D; --mint-ink: #7FE0BB; --rose: #42251F; --rose-ink: #FFB59C; --shadow: none; }
+}
+#view-home .stack { gap: 20px; }
+
+/* Greeting and month */
+.home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.home-head h1 { font-size: 28px; overflow-wrap: anywhere; }
+.month { background: var(--lavender); color: var(--accent); border-radius: 999px; padding: 6px 16px; font-weight: 700; font-size: 14px; }
+
+/* The four numbers: the available balance first and largest */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stats .hero, .stats .saved { grid-column: 1 / -1; }
+#view-home .hero { background: linear-gradient(135deg, #4338CA, #7C5CE6); border-radius: 24px; box-shadow: var(--shadow); }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; box-shadow: var(--shadow);
+        display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stat h2 { font-size: 14px; font-weight: 600; color: var(--muted); }
+.stat p { font-size: 22px; font-weight: 800; overflow-wrap: anywhere; }
+.stat-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 4px; }
+.income .stat-icon { background: var(--lavender); color: var(--accent); }
+.spent .stat-icon { background: var(--rose); color: var(--rose-ink); }
+.saved .stat-icon { background: var(--mint); color: var(--mint-ink); }
+.stat.saved p { color: var(--mint-ink); }
+
+/* Quick actions */
+.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.quick button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px; border-radius: 18px;
+                border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; line-height: 1.3; box-shadow: var(--shadow); }
+.quick button span { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--lavender); color: var(--accent); }
+.quick button .icon { margin: 0; }
+.quick b { font-weight: inherit; }
+
+/* Cards */
+#view-home .card { border-radius: 22px; box-shadow: var(--shadow); min-width: 0; }
+#view-home .columns { gap: 20px; }
+
+/* Donut */
+#view-home .donut { width: 200px; height: 200px; }
+#view-home .donut circle { stroke-width: 11; }
+#view-home .donut .over-arc { stroke-width: 3; }
+#view-home .donut-center strong { font-size: 27px; }
+#view-home .donut-legend li { padding: 9px 0; border-bottom: 1px solid var(--line); }
+#view-home .donut-legend li:last-child { border-bottom: 0; }
+
+/* Savings goal */
+.goal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.goal-head strong { display: block; font-size: 18px; overflow-wrap: anywhere; }
+.goal-head small { display: block; font-size: 14px; }
+.goal-percent { font-size: 34px; font-weight: 800; color: var(--mint-ink); }
+#view-home .progress { height: 18px; background: var(--mint); flex: none; }
+#view-home .progress span { background: linear-gradient(90deg, #1E9E75, #4BC79A); }
+html[dir="rtl"] #view-home .progress span { background: linear-gradient(270deg, #1E9E75, #4BC79A); }
+.goal-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.goal-figures div { background: var(--bg); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; }
+.goal-figures span { font-size: 12px; }
+.goal-figures strong { font-size: 16px; overflow-wrap: anywhere; }
+
+/* Biggest expenses, coloured by category */
+.tile.cat-food { background: var(--rose); color: var(--rose-ink); }
+.tile.cat-transport { background: #E3EFFD; color: #1D5FA8; }
+.tile.cat-clothes { background: #FBE7F3; color: #A02C72; }
+.tile.cat-fun { background: var(--amber-soft); color: var(--amber-ink); }
+.tile.cat-subscriptions { background: var(--mint); color: var(--mint-ink); }
+.tile.cat-other { background: var(--lavender); color: var(--accent); }
+
+@media (min-width: 760px) {
+  .stats { grid-template-columns: 1.7fr repeat(3, minmax(0, 1fr)); }
+  .stats .hero, .stats .saved { grid-column: auto; }
+  .quick button { flex-direction: row; justify-content: center; font-size: 15px; }
+}
+
+/* Short entrance and hover movement, only for people who haven't asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .stats > *, .quick, #view-home .card { animation: rise .35s ease-out both; }
+  .stats > :nth-child(2) { animation-delay: .05s; }
+  .stats > :nth-child(3) { animation-delay: .1s; }
+  .stats > :nth-child(4) { animation-delay: .15s; }
+  .quick button { transition: transform .15s ease; }
+  .quick button:hover { transform: translateY(-2px); }
+  .quick button:active { transform: scale(.97); }
+  #view-home .progress span { animation: grow .7s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes grow { from { width: 0; } }
+}
+
+/* On a phone the savings card has the whole row, so it lies flat. */
+@media (max-width: 759px) {
+  .stats .saved { flex-direction: row; align-items: center; gap: 12px; }
+  .stats .saved p { margin-inline-start: auto; }
+  .stats .saved .stat-icon { margin: 0; }
+}
