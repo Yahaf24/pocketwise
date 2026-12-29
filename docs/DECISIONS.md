@@ -52,9 +52,16 @@ Shown only when status is Not Feasible. Order and letters match the spec and tes
 
 ## D5 — Rejected suggestions (Agreed 27 Dec 2026)
 A rejection is stored with an **assumptions fingerprint** (hash of income, expenses with classifications, target, saved amount, deadline). The suggestion is hidden while the fingerprint is unchanged, and shown again when it changes or when the user presses "Compare Again".
+Built 27 Dec 2026 for guests and accounts ("לא מתאים לי" / "להשוות שוב"). Only the latest rejection of each alternative is kept. The JS fingerprint equals the Python one, checked on 3,000 random budgets.
 
 ## D6 — Reassessment (Agreed 27 Dec 2026)
 When inputs change, the assessment is recalculated. A confirmed plan is **never** replaced automatically; the app only flags "your plan needs review" if the plan no longer fits.
+Built 27 Dec 2026. A confirmed plan is a monthly amount and the day it was confirmed. It is saved only after a confirmation, together with the goal amount, deadline or flexible expenses that come with it: all or nothing.
+**The plan no longer fits** when one of these is true (and the goal isn't reached yet):
+- The free balance is less than the monthly amount.
+- What is missing is more than the monthly amount × the monthly savings still ahead. These are counted from the day the plan was confirmed, `planning_months(start, deadline) − planning_months(start, today)`. Counting from today would lose a month the day after confirming, and a plan on schedule would look late. This detail was added while building; **the team should confirm it**.
+
+While the plan fits, the goal light is "on track" and suggestions are not shown.
 
 ## D7 — Contributions (Agreed 27 Dec 2026)
 Each contribution has a unique ID generated when the form opens. Adding the same ID twice is a no-op (duplicate-click protection, T09). Contributions increase S, so G and R decrease.
@@ -74,6 +81,15 @@ Note: this narrows CLAUDE.md rule 8 ("currency switching" out of scope) to "curr
 ## D10 — Interface language (Decided 22 Nov 2026)
 The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amounts are shown inside `dir="ltr"` so `₪1,234.50` never flips.
 
+## D14 — Arabic and English as additional languages (Proposed, needs team confirmation)
+On the first visit the user picks Hebrew, Arabic (right-to-left) or English (left-to-right); Hebrew stays the default (D10). A button on each page changes it later. The choice is saved in the browser, not in the account.
+The Hebrew text is the key and `frontend/js/ar.js`, `en.js` hold the translations; `tests/js/i18n.test.js` fails if a text is missing. Text typed by the user is not translated. The two demo pages stay in Hebrew.
+
+## D16 — "Is it worth buying?" (Proposed, needs team confirmation)
+The user enters what they want to buy and its price. From income, expenses and saving (the goal's monthly amount,
+or more if they saved more this month) the app says: fits now, maybe next month, in a few months, or check later.
+It shows the numbers, says the decision is the user's, and saves nothing.
+
 ## D11 — Green light and goal celebration (Proposed, needs team confirmation)
 `goal_light(status)` in `display.py` maps the `assess()` status to a light:
 
@@ -90,6 +106,8 @@ The app UI is in **Hebrew, right-to-left** (`<html lang="he" dir="rtl">`). Amoun
 - With `prefers-reduced-motion`, only the message and a steady green light are shown.
 - **In-app setting "אנימציות חגיגה"** (default on): the user can turn the moving effects off even when the operating system's reduce-motion is not on. Stored in LocalStorage (`pocketwise.celebrations` = "off", the same key as the money rain setting from PR #11, so there is one switch for all effects). When off, the result is the same as reduced motion: the message and a steady green light, no lights, fireworks, confetti, emoji or money rain. All effects check `celebrationMotionAllowed()` in `frontend/js/motion-settings.js`.
 - Files: `frontend/js/goal-light.js`, `frontend/js/party-lights.js`, `frontend/js/motion-settings.js`, `frontend/css/goal-light.css`; demo `frontend/demo/goal-light.html`.
+
+Added (Proposed): the celebration also plays a short sound (soft fireworks, drums, applause, coins, a little trumpet), made in the browser. The celebrations setting turns it off too. The words are now warmer and ask about the next goal.
 
 ## D12 — User accounts with Supabase (Replaced by D13 on 27 Dec 2026)
 Optional accounts so a user's data is kept across browsers and devices. Chosen by Rahaf: **Supabase Auth + Supabase Postgres**, called straight from the browser, so the site can stay on GitHub Pages with no Flask server to host. This replaces the Flask + PostgreSQL idea in `docs/V2-ACCOUNTS.md`.
@@ -119,3 +137,19 @@ Chosen by Rahaf after finding Nahla's Neon project: one database for the team, r
 - D11 needs team confirmation.
 - D13 is built and tested locally; Dania and Nahla still need to confirm it. The tables exist in Neon `main` since 27 Dec 2026. Since 27 Dec 2026 the server is online on Railway and connected to Neon. Not done yet: password reset. The team should read the privacy page and choose a private contact address; for now it points to the public GitHub issues.
 - Whether feasibility screen allows editing goal parameters inline (Stitch design does) or only via Edit Goal (spec).
+
+## D17 (Proposed): monthly donut on the home page
+
+The home page shows where the monthly income goes: expenses, saving for the goal (as in D16) and what stays free. When expenses and saving are higher than the income, the difference is written in red and there is no negative part. It replaces the thin split bar. Colours were checked for colour blindness.
+
+## D18 (Proposed): progress meter on the goal screen
+
+The goal screen shows the percent saved, saved, left, total, the monthly saving (the confirmed plan, or the needed amount when it fits the budget) and the time left at that pace. With no monthly amount, no time is estimated. The status and the celebration stay with the goal light.
+
+## D19 (Proposed): expense categories and planned budget
+
+Each expense has a category (food, transport, clothes, going out, subscriptions, other) and each category may have a planned monthly budget. The budget screen compares them: orange from 90% of the budget, red above it, and no warning without a budget. Actual means the monthly expenses already entered; there are no dated purchases. Database: 005_categories.sql, run before deploying.
+
+## D20 (Proposed): Reward Yourself
+
+When the goal is reached, the app suggests a small present: up to 20, 50, 100, 150 or 250 shekels by the free money of the month (up to 100, 300, 600, 1000, above), never more than the free money; with none, free ideas. Prices are our estimates. Choosing changes nothing. What the user says they paid is saved as a one-time expense in its own table (006_gifts.sql, run before deploying), not as a monthly expense.

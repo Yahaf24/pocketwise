@@ -9,10 +9,13 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/goal-light.css">
 <link rel="stylesheet" href="css/plan.css">
+<link rel="stylesheet" href="css/category-chart.css">
+<link rel="stylesheet" href="css/gift.css">
 </head>
 <body class="app">
 <header class="top">
   <a class="brand" href="#home"><img src="img/logo.svg" alt="" width="32" height="32">PocketWise</a>
+  <button type="button" class="lang" data-lang-switch hidden></button>
   <nav aria-label="תפריט ראשי">
     <a href="#home"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#home"/></svg>בית</a>
     <a href="#budget"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#budget"/></svg>תקציב</a>
@@ -43,9 +46,12 @@
       <section class="hero" aria-labelledby="balance-title">
         <h2 id="balance-title">פנוי לי בכל חודש</h2>
         <p id="balance"></p>
-        <div id="split" class="split" aria-hidden="true"></div>
-        <ul id="split-text" class="legend"></ul>
       </section>
+      <section class="card" aria-labelledby="donut-title">
+        <h2 id="donut-title">סקירה חודשית</h2>
+        <div id="month-donut" class="stack-small"></div>
+      </section>
+      <section id="home-gift" class="card" hidden></section>
       <div class="columns">
         <section class="card" aria-labelledby="home-goal-title">
           <h2 id="home-goal-title">היעד שלי</h2>
@@ -60,6 +66,23 @@
           <a class="button secondary" href="#budget">לכל התקציב</a>
         </section>
       </div>
+      <section class="card" aria-labelledby="purchase-title">
+        <h2 id="purchase-title">כדאי לי לקנות?</h2>
+        <p class="muted">כתבו מה רוצים לקנות, ונבדוק יחד איך זה מסתדר עם התקציב.</p>
+        <form id="purchase-form" novalidate>
+          <div class="fields">
+            <label for="purchase-name">מה רוצים לקנות?
+              <input id="purchase-name" name="name" maxlength="60" autocomplete="off">
+            </label>
+            <label for="purchase-price">כמה זה עולה?
+              <input id="purchase-price" name="price" inputmode="decimal" autocomplete="off" dir="ltr">
+            </label>
+          </div>
+          <span id="purchase-error" class="field-error" role="alert"></span>
+          <button type="submit" class="primary">לבדוק יחד</button>
+        </form>
+        <div id="purchase-result" class="stack-small" aria-live="polite"></div>
+      </section>
     </div>
   </section>
 
@@ -75,12 +98,31 @@
         <button type="submit" class="primary">שמירת ההכנסה</button>
         <dl id="summary"></dl>
       </form>
+      <div class="stack">
+      <section class="card" aria-labelledby="chart-title">
+        <h2 id="chart-title">תקציב מול הוצאות בפועל</h2>
+        <div id="category-chart" class="stack-small"></div>
+        <p id="category-hint" class="muted" hidden>כדי להשוות, כתבו כמה תכננתם להוציא בכל קטגוריה.</p>
+        <details id="category-details">
+          <summary>תקציב מתוכנן לכל קטגוריה</summary>
+          <form id="category-form" class="stack-small" novalidate>
+            <div id="category-fields" class="fields"></div>
+            <p id="category-error" class="field-error" role="alert"></p>
+            <button type="submit" class="primary">שמירת התקציב</button>
+          </form>
+        </details>
+      </section>
       <section class="card" aria-labelledby="expenses-title">
         <h2 id="expenses-title">הוצאות חודשיות</h2>
         <p id="no-expenses" class="muted">עוד אין הוצאות. כדאי להתחיל מהגדולות: שכר דירה, אוכל, תחבורה.</p>
         <ul id="expenses" class="expenses"></ul>
         <button id="add-expense" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת הוצאה</button>
       </section>
+      <section id="one-time" class="card" aria-labelledby="one-time-title" hidden>
+        <h2 id="one-time-title">הוצאות חד-פעמיות</h2>
+        <ul id="one-time-list" class="expenses"></ul>
+      </section>
+      </div>
     </div>
   </section>
 
@@ -93,6 +135,12 @@
           <div id="goal-light" hidden></div>
           <div id="answer" class="stack-small" aria-live="polite"></div>
         </section>
+        <section id="gift" class="card" hidden></section>
+        <section id="my-plan" class="card" aria-labelledby="my-plan-title" hidden>
+          <h2 id="my-plan-title">התוכנית שלי</h2>
+          <div id="my-plan-text" class="stack-small"></div>
+          <button id="remove-plan" type="button" class="secondary">ביטול התוכנית</button>
+        </section>
         <section id="savings" class="card" aria-labelledby="savings-title" hidden>
           <h2 id="savings-title">החיסכון שלי</h2>
           <ul id="savings-list" class="expenses"></ul>
@@ -101,6 +149,7 @@
         <section id="alternatives" class="stack" hidden>
           <h2>אפשרויות להתאמת התוכנית</h2>
           <div id="alternative-list" class="stack"></div>
+          <button id="compare-again" type="button" class="secondary" hidden>להשוות שוב את כל האפשרויות</button>
         </section>
       </div>
       <form id="goal-form" class="card" novalidate>
@@ -148,7 +197,7 @@
       </section>
       <section class="card">
         <h2>חגיגה כשמגיעים ליעד</h2>
-        <label class="choice"><input id="celebrations" type="checkbox"> להציג אנימציות של חגיגה</label>
+        <label class="choice"><input id="celebrations" type="checkbox"> להציג אנימציות ולהשמיע צליל בחגיגה</label>
         <div class="links"><a href="demo/money-rain.html">הדגמה: גשם כסף</a><a href="demo/goal-light.html">הדגמה: אורות ומסיבה</a></div>
       </section>
     </div>
@@ -166,6 +215,9 @@
     <label for="expense-amount">סכום בחודש
       <input id="expense-amount" name="amount" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="expense-amount-error">
       <span id="expense-amount-error" class="field-error"></span>
+    </label>
+    <label for="expense-category">קטגוריה
+      <select id="expense-category" name="category"></select>
     </label>
     <fieldset>
       <legend>סוג</legend>
@@ -194,6 +246,21 @@
       <button id="saving-cancel" type="button" class="secondary">ביטול</button></div>
   </form>
 </dialog>
+
+<dialog id="cuts-dialog" aria-labelledby="cuts-title">
+  <form id="cuts-form" novalidate>
+    <h2 id="cuts-title">איפה נוח לכם להוריד?</h2>
+    <p id="cuts-text"></p>
+    <p id="cuts-status" class="status error" role="alert"></p>
+    <div id="cuts-list" class="stack-small"></div>
+    <p id="cuts-total" aria-live="polite"></p>
+    <p class="muted">ההוצאות ישתנו רק אחרי האישור שלכם. הוצאות חיוניות לא משתנות.</p>
+    <div class="buttons"><button type="submit" class="primary">לאשר ולעדכן</button>
+      <button id="cuts-cancel" type="button" class="secondary">לא עכשיו</button></div>
+  </form>
+</dialog>
+
+<dialog id="gift-dialog"></dialog>
 
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title"></h2>

@@ -36,10 +36,11 @@ frontend/css/goal-light.css  styles for the goal light and the celebration banne
 frontend/js/motion-settings.js  one "celebration animations" on/off for all effects, saved in localStorage
                              (celebrationsEnabled, setCelebrationsEnabled; effects check celebrationMotionAllowed())
 frontend/privacy.html        what is stored and where (Hebrew); keep it true when storage or hosting changes
+frontend/js/i18n.js, ar.js, en.js   Hebrew / Arabic / English (D14): wrap new UI text in t() and add it to ar.js and en.js
 frontend/demo/               standalone demo pages (serve with: python -m http.server 8000 --directory frontend)
 Dockerfile                   how the host (Railway) installs and starts the server; built and started by GitHub's tests
 backend/app/                 Flask server: accounts.py (sign-up, login, sessions, change password, delete account),
-                             budget.py (income, expenses, goal, savings, copying a guest budget), migrate.py, __main__.py (run locally); tables in backend/migrations/
+                             budget.py (income, expenses, goal, savings, confirmed plan, rejections, copying a guest budget), migrate.py, __main__.py (run locally); tables in backend/migrations/
 frontend/auth/               account pages: signup, login, forgot-password (not available yet), account (Hebrew RTL)
 frontend/js/auth.js          talks to the server (createApi, createAuth, getAuth; null = no server, guest only);
                              auth-validation.js = form checks + Hebrew errors; auth-pages.js = page logic
@@ -83,8 +84,8 @@ claude-setup/                source copy of .claude/; `python setup_claude.py` r
 - Phase 4 engine: implemented with tests (T01–T06, T08, T09 at engine level), plus stage-2 hardening: month edge cases, status order, alternative C boundaries, validation edges, `total_contributed()` (S = initial amount + contributions). Plus `format_money()` (₪/$, D9). 94 tests passing.
 - Decided 22 Nov 2026: D8 = calculations in the browser (JS mirror), D2 = hide ".00" on whole amounts, D10 = Hebrew RTL UI. D9 still needs team confirmation.
 - 20 Dec 2026: Supabase accounts (D12) built. 27 Dec 2026: replaced by our own Flask server + Neon (D13) on `feature/neon-server`; plan in `docs/NEON-SERVER-PLAN.md`. Dania and Nahla still to confirm D13.
-- 27 Dec 2026: JS mirror of the engine and the budget and goal screen built on `feature/budget-screen`, for guests and accounts. Not built yet: rejecting suggestions (D5), a confirmed plan and its review (D6).
+- 27 Dec 2026: JS mirror of the engine and the budget and goal screen built on `feature/budget-screen`, for guests and accounts. Rejecting suggestions (D5) and the confirmed plan (D6) came in upgrade step 3.
 - 27 Dec 2026: online at https://pocketwise-production-f91ec0d4.up.railway.app (Railway + Neon `main`). Every merge to `main` updates it. The local `.env` points at the live database: set `DATABASE_URL=` (empty) when running or testing locally.
-- 27 Dec 2026: app upgrade, step 1 of 4 (new indigo look, home screen, menu, editing expenses) is live. Step 4 (copy a guest budget into an account, change password, privacy page) is live. The team agreed to D5, D6 and D7. Step 2 savings tracking (D7) built on `feature/savings-tracking`; **run migration 002 on Neon `main` before it is merged to `main`**, or accounts stop loading. Step 3 choosing/rejecting plans (D5, D6) is next.
+- 27 Dec 2026: app upgrade, step 1 of 4 (new indigo look, home screen, menu, editing expenses) is live. Step 4 (copy a guest budget into an account, change password, privacy page) is live. The team agreed to D5, D6 and D7. Step 2 savings tracking (D7) is live. Step 3 choosing/rejecting plans (D5, D6) built on `feature/my-plan`; **run migration 003 on Neon `main` before it is merged to `main`**, or accounts stop loading. The team should confirm how a plan "no longer fits" (D6).
 - Next: put the spec into `docs/PRD.md`.
 - 5-minute project pitch deck (English, for Ofek): https://claude.ai/artifact/HzYt1GjXKF5KT3Zq4G8JjS

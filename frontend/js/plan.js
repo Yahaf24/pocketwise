@@ -2,24 +2,35 @@
 // storage.js (this browser for guests, the server for accounts) and shows what engine.js calculates. No amount is calculated here.
 // The goal changes only when the user saves the form or confirms an alternative (CLAUDE.md rules 3 and 4).
 
+import { lang, locale, t } from "./i18n.js";
 import { getAuth } from "./auth.js";
-import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, formatMoney, goalLight, monthlySummary, parseAmount, totalContributed } from "./engine.js";
+import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
+  parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
+import { CATEGORIES, categoryRows, renderCategoryChart } from "./category-chart.js";
+import { setUpGift } from "./gift.js";
+import { goalMeter } from "./goal-meter.js";
 import { renderGoalLight } from "./goal-light.js";
+import { renderMonthDonut } from "./month-donut.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
+import { advise, setUpPurchase } from "./purchase.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
+import { showWelcome } from "./welcome.js";
 
 const $ = (id) => document.getElementById(id);
-const AMOUNT_HELP = "צריך למלא סכום, למשל 1200 או 49.90.";
+const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VIEWS = ["home", "budget", "goal", "settings"];
+const CATEGORY_NAMES = Object.fromEntries(CATEGORIES);
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
+let compareAgain = false; // the user asked to see rejected suggestions again (D5)
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
 let editing = null; // the expense open in the window, or null when adding a new one
-let state = { income: 0, expenses: [], goal: null, contributions: [] };
+let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], fingerprint: "" };
+let updateGift = () => {};
 
 /** Today in the user's own time zone. */
 function today() {
@@ -41,9 +52,9 @@ function money(agorot) {
   return node;
 }
 function showDate(iso) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
-const months = (n) => (n === 1 ? "חודש אחד" : n === 2 ? "חודשיים" : `${n.toLocaleString("he-IL")} חודשים`);
+const months = (n) => (lang === "ar" && n > 10 ? `${n} شهرًا` : n === 1 ? t("חודש אחד") : n === 2 ? t("חודשיים") : t("{n} חודשים", { n: n.toLocaleString(locale) }));
 
 function say(text, kind = "ok") {
   $("status").className = `status ${kind}`;
@@ -94,68 +105,131 @@ async function save(button, action, done, showError = (text) => say(text, "error
     say(done);
     return true;
   } catch (e) {
-    showError(e instanceof RangeError ? "אחד הפרטים לא תקין. בדקו ונסו שוב." : e.message || "השמירה לא הצליחה. נסו שוב.");
+    showError(e instanceof RangeError ? t("אחד הפרטים לא תקין. בדקו ונסו שוב.") : e.message || t("השמירה לא הצליחה. נסו שוב."));
     return false;
   } finally {
     button.disabled = false;
   }
 }
 
+/** The goal as the engine expects it: saved = starting amount + savings (D7). */
+const goalNow = (goal, contributions) =>
+  ({ target: goal.target, saved: goal.initialSaved + totalContributed(contributions), deadline: goal.deadline });
+
+/** The budget as it is now, for the donut and for "is it worth buying?". */
+const budgetNow = () => ({ income: state.income, expenses: state.expenses, plan: state.plan,
+  goal: state.goal && goalNow(state.goal, state.contributions),
+  savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))) });
+
+const thisMonth = (items) => items.filter((item) => item.date.startsWith(today().slice(0, 7)));
+const giftsThisMonth = () => thisMonth(state.gifts).reduce((sum, gift) => sum + gift.amount, 0);
+/** Free money this month after expenses, what was saved and presents already bought. The goal is reached, so no plan. */
+const freeNow = () => advise(0, { ...budgetNow(), goal: null, plan: null, spentOnce: giftsThisMonth() }, today()).left;
+
+/** Presents that were recorded: one-time, so they are not part of the monthly expenses. */
+function renderOneTime(gifts) {
+  $("one-time").hidden = !gifts.length;
+  $("one-time-list").replaceChildren(...[...gifts].reverse().map((gift) => {
+    const row = el("li", "", el("span", "name", gift.name, el("small", "", showDate(gift.date))), money(gift.amount));
+    const remove = el("button", "edit", icon("remove"));
+    remove.type = "button";
+    remove.setAttribute("aria-label", t("הסרת ההוצאה {name}", { name: gift.name }));
+    remove.addEventListener("click", async () => {
+      if (await confirmChange(t("להסיר את ההוצאה?"), t("כן, להסיר"), [gift.name, " ", money(gift.amount)]))
+        save(remove, () => store.removeGift(gift.id), t("ההוצאה הוסרה."));
+    });
+    row.append(remove);
+    return row;
+  }));
+}
+
 async function load() {
-  const [income, expenses, goal, contributions] =
-    await Promise.all([store.getIncome(), store.listExpenses(), store.getGoal(), store.listContributions()]);
-  state = { income, expenses, goal, contributions };
+  const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts] = await Promise.all([store.getIncome(), store.listExpenses(),
+    store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts()]);
+  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   render();
 }
 
 // ---------- results ----------
 function render() {
-  const { income, expenses, goal, contributions } = state;
+  const { income, expenses, goal, contributions, plan } = state;
   const empty = !hasBudget(state);
   renderBrowserData(empty);
   $("welcome").hidden = !empty || !$("copy-offer").hidden;
   $("overview").hidden = empty;
 
   const s = monthlySummary(income, expenses);
-  const rows = [["essential", "חיוניות", s.essential], ["flexible", "גמישות", s.flexible], ["free", "פנוי", Math.max(s.balance, 0)]];
-  const whole = Math.max(income, s.total_expenses, 1);
-  $("balance-title").textContent = s.balance < 0 ? "כרגע חסר לי בכל חודש" : "פנוי לי בכל חודש";
+  $("balance-title").textContent = s.balance < 0 ? t("כרגע חסר לי בכל חודש") : t("פנוי לי בכל חודש");
   $("balance").replaceChildren(money(Math.abs(s.balance)));
-  $("split").replaceChildren(...rows.map(([kind, , value]) => {
-    const part = el("span", kind);
-    part.style.width = `${(100 * value) / whole}%`; // only the bar's width; the amounts come from the engine
-    return part;
-  }));
-  $("split-text").replaceChildren(...rows.map(([kind, label, value]) => el("li", kind, `${label} `, money(value))));
-  $("summary").replaceChildren(...[["הוצאות חיוניות", s.essential], ["הוצאות גמישות", s.flexible], ["פנוי בכל חודש", s.balance]]
+  renderMonthDonut($("month-donut"), budgetNow(), today());
+  $("summary").replaceChildren(...[[t("הוצאות חיוניות"), s.essential], [t("הוצאות גמישות"), s.flexible], [t("פנוי בכל חודש"), s.balance]]
     .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", money(value))]));
 
+  renderCategoryChart($("category-chart"), categoryRows(expenses, state.categoryBudgets));
+  $("category-hint").hidden = Object.keys(state.categoryBudgets).length > 0;
   $("no-expenses").hidden = expenses.length > 0;
   $("expenses").replaceChildren(...expenses.map((e) => expenseRow(e, true)));
   $("home-expenses").replaceChildren(...(expenses.length
     ? [...expenses].sort((a, b) => b.amount - a.amount).slice(0, 4).map((e) => expenseRow(e, false))
-    : [el("li", "muted", "עוד אין הוצאות.")]));
+    : [el("li", "muted", t("עוד אין הוצאות."))]));
 
   $("goal-light").hidden = $("home-light").hidden = !goal;
   $("home-add-saving").hidden = $("savings").hidden = !goal;
-  $("home-goal-link").textContent = goal ? "ליעד שלי" : "הגדרת יעד";
+  $("home-goal-link").textContent = goal ? t("ליעד שלי") : t("הגדרת יעד");
+  renderOneTime(state.gifts);
   if (!goal) {
-    $("answer").replaceChildren(el("p", "muted", "אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן."));
-    $("home-goal").replaceChildren(el("p", "muted", "על מה הייתם רוצים לחסוך? נבדוק יחד אם אפשר להגיע לזה בזמן."));
-    $("alternatives").hidden = true;
+    updateGift({ achieved: false });
+    $("answer").replaceChildren(el("p", "muted", t("אחרי שמירת היעד נראה כאן אם אפשר להגיע אליו בזמן.")));
+    $("home-goal").replaceChildren(el("p", "muted", t("על מה הייתם רוצים לחסוך? נבדוק יחד אם אפשר להגיע לזה בזמן.")));
+    $("alternatives").hidden = $("my-plan").hidden = true;
     return;
   }
-  const saved = goal.initialSaved + totalContributed(contributions);
-  const a = assess(income, expenses, { target: goal.target, saved, deadline: goal.deadline }, today());
-  const light = goalLight(a.status);
+  const current = goalNow(goal, contributions);
+  const a = assess(income, expenses, current, today());
+  const review = Boolean(plan) && planNeedsReview(plan, a, current, today());
+  // A plan on schedule is what counts, even when a new assessment from today would ask for more (D6).
+  const onPlan = Boolean(plan) && !review && a.status !== ALREADY_ACHIEVED;
+  const light = onPlan ? goalLight(FEASIBLE) : goalLight(a.status);
   renderGoalLight($("goal-light"), light);
   renderGoalLight($("home-light"), light, { previousLight: light }); // the same light, without celebrating twice
-  $("home-goal").replaceChildren(...goalProgress(a, goal), ...(a.status === FEASIBLE
-    ? [el("p", "", "לחסוך ", el("strong", "", money(a.required_monthly)), ` בחודש, עוד ${months(a.months)}.`)] : []));
+  $("home-goal").replaceChildren(...goalProgress(a, goal), ...(onPlan ? [planLine(plan, goal)]
+    : review ? [el("p", "notice", t("כדאי לבדוק מחדש את התוכנית שלכם. הפרטים במסך היעד."))]
+    : a.status === FEASIBLE ? [el("p", "", t("לחסוך "), el("strong", "", money(a.required_monthly)), t(" בחודש, עוד {months}.", { months: months(a.months) }))] : []));
+  updateGift({ achieved: a.status === ALREADY_ACHIEVED, goal: `${goal.name}|${goal.target}`, free: freeNow() });
   renderSavings(goal, contributions);
-  renderAnswer(a, goal);
-  renderAlternatives(a, goal);
+  renderPlan(a, goal, plan, review);
+  renderAnswer(a, goal, onPlan, plan && !review);
+  if (onPlan) $("alternatives").hidden = true;
+  else renderAlternatives(a, goal);
+}
+
+const planLine = (plan, goal) => el("p", "", t("לפי התוכנית: לחסוך "), el("strong", "", money(plan.monthly)),
+  t(" בחודש, עוד {months}.", { months: months(planMonthsLeft(plan.start, goal.deadline, today())) }));
+
+/** The confirmed plan. It never changes here; when it no longer fits, the reason is shown and the user decides (D6). */
+function renderPlan(a, goal, plan, review) {
+  $("my-plan").hidden = !plan;
+  if (!plan) return;
+  const lines = [el("p", "", t("לחסוך "), el("strong", "", money(plan.monthly)), t(" בכל חודש, החל מ-{date}.", { date: showDate(plan.start) }))];
+  if (a.status === ALREADY_ACHIEVED) lines.push(el("p", "muted", t("הגעתם ליעד, והתוכנית הושלמה.")));
+  if (review) {
+    const why = a.balance < plan.monthly
+      ? (a.balance >= 0 ? [t("כרגע פנויים "), money(a.balance), t(" בחודש, פחות ממה שתוכנן.")] : [t("כרגע ההוצאות גבוהות מההכנסה.")])
+      : [t("לפי מה שנחסך עד עכשיו, הסכום החודשי הזה לא יספיק עד {date}.", { date: showDate(goal.deadline) })];
+    lines.push(el("p", "notice", el("strong", "", t("כדאי לבדוק את התוכנית מחדש. ")), ...why,
+      t(" התוכנית לא השתנתה. אפשר לאשר תוכנית אחרת, או להשאיר אותה כמו שהיא.")));
+  }
+  $("my-plan-text").replaceChildren(...lines);
+}
+
+/** Save a plan only after the user confirms it (rule 4). `plan` may change the goal's amount or deadline. */
+async function choosePlan(button, goal, plan, question) {
+  const replaces = state.plan ? [t(" התוכנית הקודמת שלכם תוחלף.")] : [];
+  const text = [t("לחסוך "), money(plan.monthly), t(" בכל חודש. "), ...question, ...replaces];
+  if (!await confirmChange(t("לאשר את התוכנית?"), t("כן, לאשר"), text)) return;
+  if (await save(button, () => store.confirmPlan({ start: today(), target: goal.target, deadline: goal.deadline, ...plan }), t("התוכנית אושרה. בהצלחה!")))
+    fillGoalForm();
 }
 
 /** Newest first, with the starting amount at the end, so the rows add up to what was saved. */
@@ -165,16 +239,16 @@ function renderSavings(goal, contributions) {
     const row = el("li", "", el("span", "name", showDate(c.date)), money(c.amount));
     const remove = el("button", "edit", icon("remove"));
     remove.type = "button";
-    remove.setAttribute("aria-label", `הסרת החיסכון מ-${showDate(c.date)}, ${formatMoney(c.amount)}`);
+    remove.setAttribute("aria-label", t("הסרת החיסכון מ-{date}, {amount}", { date: showDate(c.date), amount: formatMoney(c.amount) }));
     remove.addEventListener("click", async () => {
-      if (await confirmChange("להסיר את החיסכון?", "כן, להסיר", [money(c.amount), ` מ-${showDate(c.date)} יירדו מהסכום שנחסך.`]))
-        save(remove, () => store.removeContribution(c.id), "החיסכון הוסר.");
+      if (await confirmChange(t("להסיר את החיסכון?"), t("כן, להסיר"), [money(c.amount), t(" מ-{date} יירדו מהסכום שנחסך.", { date: showDate(c.date) })]))
+        save(remove, () => store.removeContribution(c.id), t("החיסכון הוסר."));
     });
     row.append(remove);
     return row;
   });
-  if (goal.initialSaved) rows.push(el("li", "", el("span", "name", "סכום התחלתי"), money(goal.initialSaved)));
-  if (!rows.length) rows.push(el("li", "muted", "עוד אין חיסכון רשום. גם סכום קטן הוא התחלה."));
+  if (goal.initialSaved) rows.push(el("li", "", el("span", "name", t("סכום התחלתי")), money(goal.initialSaved)));
+  if (!rows.length) rows.push(el("li", "muted", t("עוד אין חיסכון רשום. גם סכום קטן הוא התחלה.")));
   $("savings-list").replaceChildren(...rows);
 }
 
@@ -184,18 +258,18 @@ function renderBrowserData(accountIsEmpty) {
   $("browser-data").hidden = !hasBudget(saved);
   $("copy-offer").hidden = !(store.mode === "account" && accountIsEmpty && hasBudget(saved) && !copyDeclined);
   const n = saved.expenses.length;
-  const parts = [saved.income && "הכנסה חודשית", n && (n === 1 ? "הוצאה אחת" : `${n} הוצאות`), saved.goal && `יעד: ${saved.goal.name}`];
-  $("copy-text").textContent = `בדפדפן הזה שמור תקציב שנוצר בלי חשבון (${parts.filter(Boolean).join(", ")}).`;
+  const parts = [saved.income && t("הכנסה חודשית"), n && (n === 1 ? t("הוצאה אחת") : t("{n} הוצאות", { n })), saved.goal && t("יעד: {name}", { name: saved.goal.name })];
+  $("copy-text").textContent = t("בדפדפן הזה שמור תקציב שנוצר בלי חשבון ({parts}).", { parts: parts.filter(Boolean).join(", ") });
 }
 
 function expenseRow(e, editable) {
   const flexible = e.kind === "flexible";
   const row = el("li", "", el("span", flexible ? "tile flex" : "tile", icon(e.kind)),
-    el("span", "name", e.name, el("small", "", flexible ? "גמישה" : "חיונית")), money(e.amount));
+    el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", CATEGORY_NAMES[e.category ?? "other"])), money(e.amount));
   if (editable) {
     const edit = el("button", "edit", icon("edit"));
     edit.type = "button";
-    edit.setAttribute("aria-label", `עריכת ההוצאה ${e.name}`);
+    edit.setAttribute("aria-label", t("עריכת ההוצאה {name}", { name: e.name }));
     edit.addEventListener("click", () => openExpense(e));
     row.append(edit);
   }
@@ -206,68 +280,120 @@ function goalProgress(a, goal) {
   const bar = el("div", "progress", el("span"));
   bar.setAttribute("aria-hidden", "true");
   bar.firstChild.style.width = `${Math.min(100, (100 * a.saved) / a.target)}%`;
-  return [el("p", "", el("strong", "", goal.name), ": ", money(a.target), ` עד ${showDate(goal.deadline)}`), bar,
-    el("p", "muted", "נחסכו ", money(a.saved), " מתוך ", money(a.target))];
+  return [el("p", "", el("strong", "", goal.name), ": ", money(a.target), t(" עד {date}", { date: showDate(goal.deadline) })), bar,
+    el("p", "muted", t("נחסכו "), money(a.saved), t(" מתוך "), money(a.target))];
 }
 
-function renderAnswer(a, goal) {
-  const lines = goalProgress(a, goal);
+function renderAnswer(a, goal, onPlan, planFits) {
+  const lines = [el("p", "", el("strong", "", goal.name), ": ", money(a.target), t(" עד {date}", { date: showDate(goal.deadline) })),
+    ...goalMeter(a, onPlan ? state.plan.monthly : null)];
   if (a.status === ALREADY_ACHIEVED) {
-    lines.push(el("p", "", "כל הסכום כבר נחסך. כל הכבוד!"));
+    lines.push(el("p", "", t("כל הסכום כבר נחסך. כל הכבוד!")));
+  } else if (onPlan) {
+    lines.push(el("p", "", t("אתם בקצב של התוכנית שאישרתם.")));
   } else if (a.status === NEEDS_UPDATED_INFO) {
-    lines.push(el("p", "", "נשאר פחות מחודש עד התאריך, ולכן אי אפשר לחשב חיסכון חודשי. אפשר לבחור תאריך של לפחות חודש מהיום."));
+    lines.push(el("p", "", t("נשאר פחות מחודש עד התאריך, ולכן אי אפשר לחשב חיסכון חודשי. אפשר לבחור תאריך של לפחות חודש מהיום.")));
   } else {
-    lines.push(el("p", "", "צריך לחסוך ", el("strong", "", money(a.required_monthly)), ` בכל חודש, במשך ${months(a.months)}.`));
-    if (a.status === FEASIBLE) lines.push(el("p", "", "זה מתאים לתקציב שלכם, ויישארו עוד ", el("strong", "", money(a.monthly_remainder)), " בחודש."));
-    else if (a.balance > 0) lines.push(el("p", "", "כרגע פנויים ", el("strong", "", money(a.balance)), " בחודש. בואו נראה מה אפשר להתאים."));
-    else if (a.balance === 0) lines.push(el("p", "", "כרגע ההוצאות שוות להכנסה, אז לא נשאר סכום פנוי לחיסכון."));
-    else lines.push(el("p", "", "כרגע ההוצאות גבוהות מההכנסה ב-", el("strong", "", money(-a.balance)), " בחודש."));
+    // when it fits, the meter already shows the monthly amount and the time
+    if (a.status !== FEASIBLE) lines.push(el("p", "", t("צריך לחסוך "), el("strong", "", money(a.required_monthly)), t(" בכל חודש, במשך {months}.", { months: months(a.months) })));
+    if (a.status === FEASIBLE) lines.push(el("p", "", t("זה מתאים לתקציב שלכם, ויישארו עוד "), el("strong", "", money(a.monthly_remainder)), t(" בחודש.")));
+    else if (a.balance > 0) lines.push(el("p", "", t("כרגע פנויים "), el("strong", "", money(a.balance)), t(" בחודש. בואו נראה מה אפשר להתאים.")));
+    else if (a.balance === 0) lines.push(el("p", "", t("כרגע ההוצאות שוות להכנסה, אז לא נשאר סכום פנוי לחיסכון.")));
+    else lines.push(el("p", "", t("כרגע ההוצאות גבוהות מההכנסה ב-"), el("strong", "", money(-a.balance)), t(" בחודש.")));
+  }
+  if (a.status === FEASIBLE && !planFits) {
+    const confirm = el("button", "primary", t("לאשר את זה כתוכנית שלי"));
+    confirm.type = "button";
+    confirm.addEventListener("click", () => choosePlan(confirm, goal, { monthly: a.required_monthly }, [t("היעד וההוצאות לא ישתנו.")]));
+    lines.push(confirm);
   }
   $("answer").replaceChildren(...lines);
 }
 
 function renderAlternatives(a, goal) {
   const cards = [];
+  let rejected = 0;
+  const offer = (type, title, content, choose) => {
+    if (shouldShowSuggestion(type, state.fingerprint, state.rejections, compareAgain)) cards.push(alternative(type, title, content, choose));
+    else rejected += 1;
+  };
   if (a.alt_a?.available) {
-    cards.push(alternative("א. יותר זמן", [
-      el("p", "", "אותו סכום, עד ", el("strong", "", showDate(a.alt_a.deadline)), ` (${months(a.alt_a.months)}).`),
-      el("p", "", "חוסכים ", money(a.alt_a.required_monthly), " בחודש, ונשארים ", money(a.alt_a.monthly_remainder), "."),
-      el("p", "muted", "היתרון: לא מוותרים על שום דבר בתקציב. המחיר: מגיעים ליעד מאוחר יותר."),
-    ], { deadline: a.alt_a.deadline }, ["התאריך של היעד ישתנה מ-", showDate(goal.deadline), " ל-", showDate(a.alt_a.deadline), "."]));
+    offer("alt_a", t("א. יותר זמן"), [
+      el("p", "", t("אותו סכום, עד "), el("strong", "", showDate(a.alt_a.deadline)), ` (${months(a.alt_a.months)}).`),
+      el("p", "", t("חוסכים "), money(a.alt_a.required_monthly), t(" בחודש, ונשארים "), money(a.alt_a.monthly_remainder), "."),
+      el("p", "muted", t("היתרון: לא מוותרים על שום דבר בתקציב. המחיר: מגיעים ליעד מאוחר יותר.")),
+    ], (button) => choosePlan(button, goal, { monthly: a.alt_a.required_monthly, deadline: a.alt_a.deadline },
+      [t("התאריך של היעד ישתנה מ-{from} ל-{to}.", { from: showDate(goal.deadline), to: showDate(a.alt_a.deadline) })]));
   }
   if (a.alt_b?.available) {
-    cards.push(alternative("ב. סכום יעד אחר", [
-      el("p", "", "אותו תאריך, עם יעד של ", el("strong", "", money(a.alt_b.target)), "."),
-      el("p", "", "חוסכים ", money(a.alt_b.required_monthly), " בחודש, שזה כל הסכום הפנוי."),
-      el("p", "muted", "היתרון: מגיעים בזמן. המחיר: סכום קטן יותר, ובלי מרווח להפתעות."),
-    ], { target: a.alt_b.target }, ["סכום היעד ישתנה מ-", money(goal.target), " ל-", money(a.alt_b.target), "."]));
+    offer("alt_b", t("ב. סכום יעד אחר"), [
+      el("p", "", t("אותו תאריך, עם יעד של "), el("strong", "", money(a.alt_b.target)), "."),
+      el("p", "", t("חוסכים "), money(a.alt_b.required_monthly), t(" בחודש, שזה כל הסכום הפנוי.")),
+      el("p", "muted", t("היתרון: מגיעים בזמן. המחיר: סכום קטן יותר, ובלי מרווח להפתעות.")),
+    ], (button) => choosePlan(button, goal, { monthly: a.alt_b.required_monthly, target: a.alt_b.target },
+      [t("סכום היעד ישתנה מ-"), money(goal.target), t(" ל-"), money(a.alt_b.target), "."]));
   }
   if (a.alt_c?.available) {
-    cards.push(alternative("ג. התאמת הוצאות גמישות", [
-      el("p", "", "אותו יעד ואותו תאריך, אם מפנים עוד ", el("strong", "", money(a.alt_c.reduction_needed)), " בחודש."),
-      el("p", "", "יש לכם ", money(a.alt_c.flexible_total), " בהוצאות גמישות. אתם בוחרים מה לשנות, ברשימת ההוצאות."),
-      el("p", "muted", "היתרון: מגיעים ליעד המלא בזמן. המחיר: פחות כסף לדברים גמישים. הוצאות חיוניות לא משתנות."),
-    ]));
+    offer("alt_c", t("ג. התאמת הוצאות גמישות"), [
+      el("p", "", t("אותו יעד ואותו תאריך, אם מפנים עוד "), el("strong", "", money(a.alt_c.reduction_needed)), t(" בחודש.")),
+      el("p", "", t("יש לכם "), money(a.alt_c.flexible_total), t(" בהוצאות גמישות. אתם בוחרים מה להוריד וכמה.")),
+      el("p", "muted", t("היתרון: מגיעים ליעד המלא בזמן. המחיר: פחות כסף לדברים גמישים. הוצאות חיוניות לא משתנות.")),
+    ], () => openCuts(a, goal));
   }
+  if (rejected && !cards.length) cards.push(el("p", "muted", t("דחיתם את ההצעות למצב הנוכחי. אם הנתונים ישתנו, נציג הצעות חדשות.")));
   if (!cards.length && a.alt_c) {
-    cards.push(el("div", "card", el("p", "", "כדי להגיע ליעד הזה בזמן חסרים ", el("strong", "", money(a.alt_c.reduction_needed)),
-      " בחודש. אפשר לנסות תאריך רחוק יותר, סכום אחר, או לעדכן את ההכנסה וההוצאות אם משהו השתנה.")));
+    cards.push(el("div", "card", el("p", "", t("כדי להגיע ליעד הזה בזמן חסרים "), el("strong", "", money(a.alt_c.reduction_needed)),
+      t(" בחודש. אפשר לנסות תאריך רחוק יותר, סכום אחר, או לעדכן את ההכנסה וההוצאות אם משהו השתנה."))));
   }
   $("alternative-list").replaceChildren(...cards);
+  $("compare-again").hidden = !rejected;
   $("alternatives").hidden = !cards.length;
 }
 
-function alternative(title, content, change, question) {
-  const card = el("article", "card alternative", el("h3", "", title), ...content);
-  if (change) {
-    const choose = el("button", "secondary", "בחירה באפשרות הזאת");
-    choose.type = "button";
-    choose.addEventListener("click", async () => {
-      if (await confirmChange("לעדכן את היעד?", "כן, לעדכן", question)) await save(choose, () => store.setGoal({ ...state.goal, ...change }), "היעד עודכן.") && fillGoalForm();
-    });
-    card.append(choose);
-  }
-  return card;
+function alternative(type, title, content, choose) {
+  const yes = el("button", "primary", t("בחירה באפשרות הזאת")), no = el("button", "secondary", t("לא מתאים לי"));
+  yes.type = no.type = "button";
+  yes.addEventListener("click", () => choose(yes));
+  no.setAttribute("aria-label", t("לא מתאים לי: {title}", { title }));
+  no.addEventListener("click", () => {
+    compareAgain = false;
+    save(no, () => store.rejectSuggestion({ type, fingerprint: state.fingerprint }), t("לא נציג את ההצעה הזאת שוב, אלא אם הנתונים ישתנו."));
+  });
+  return el("article", "card alternative", el("h3", "", title), ...content, el("div", "buttons", yes, no));
+}
+
+/** Alternative C: the user decides how much to take from each flexible expense. Nothing changes until they confirm. */
+function openCuts(a, goal) {
+  const needed = a.alt_c.reduction_needed;
+  const fields = state.expenses.filter((e) => e.kind === "flexible" && e.amount > 0).map((expense, i) => {
+    const input = el("input"), error = el("span", "field-error");
+    Object.assign(input, { id: `cut-${i}`, inputMode: "decimal", autocomplete: "off", dir: "ltr", placeholder: "0" });
+    error.id = `cut-${i}-error`;
+    input.setAttribute("aria-describedby", error.id);
+    input.addEventListener("input", () => { $("cuts-status").textContent = ""; showTotal(); });
+    return { expense, input, label: el("label", "", el("span", "", expense.name, t(", עכשיו "), money(expense.amount)), input, error) };
+  });
+  const cut = ({ input }) => parseAmount(input.value.trim() || "0");
+  const total = () => fields.reduce((sum, field) => sum + (cut(field) ?? 0), 0);
+  function showTotal() { $("cuts-total").replaceChildren(t("בחרתם להוריד "), el("strong", "", money(total())), t(" מתוך "), money(needed), "."); }
+
+  $("cuts-text").replaceChildren(t("צריך לפנות עוד "), el("strong", "", money(needed)), t(" בחודש. כתבו כמה להוריד מכל הוצאה."),
+    ...(state.plan ? [t(" התוכנית הקודמת שלכם תוחלף.")] : []));
+  $("cuts-list").replaceChildren(...fields.map((field) => field.label));
+  $("cuts-status").textContent = "";
+  showTotal();
+  $("cuts-form").onsubmit = async (event) => {
+    event.preventDefault();
+    $("cuts-status").textContent = "";
+    if (!validate(fields.map((field) => [field.input, cut(field) === null ? AMOUNT_HELP
+      : cut(field) > field.expense.amount ? t("אפשר להוריד עד {amount}.", { amount: formatMoney(field.expense.amount) }) : ""]))) return;
+    if (total() < needed) { $("cuts-status").textContent = t("צריך להוריד לפחות {amount} ביחד. אפשר גם לבחור באפשרות אחרת.", { amount: formatMoney(needed) }); return; }
+    const changes = reduceExpenses(state.expenses, Object.fromEntries(fields.map((field) => [field.expense.id, cut(field)])));
+    const plan = { monthly: a.required_monthly, start: today(), target: goal.target, deadline: goal.deadline, changes };
+    if (await save($("cuts-form").querySelector("[type=submit]"), () => store.confirmPlan(plan), t("התוכנית אושרה וההוצאות עודכנו. בהצלחה!"),
+      (text) => { $("cuts-status").textContent = text; })) $("cuts-dialog").close();
+  };
+  $("cuts-dialog").showModal();
 }
 
 /** Ask before a change. Closing the window with Escape counts as "no". */
@@ -295,6 +421,8 @@ function fillGoalForm() {
   $("goal-deadline").value = goal.deadline;
 }
 function fillForms() {
+  $("category-details").open = !Object.keys(state.categoryBudgets).length; // nothing to compare with yet
+  for (const [id] of CATEGORIES) $(`budget-${id}`).value = state.categoryBudgets[id] ? state.categoryBudgets[id] / 100 : "";
   if (state.income) $("income").value = typed(state.income);
   fillGoalForm();
 }
@@ -302,10 +430,11 @@ function fillForms() {
 /** Open the window for a new expense, or for changing or removing an existing one. */
 function openExpense(expense) {
   editing = expense;
-  $("expense-title").textContent = expense ? "עריכת הוצאה" : "הוצאה חדשה";
+  $("expense-title").textContent = expense ? t("עריכת הוצאה") : t("הוצאה חדשה");
   $("expense-name").value = expense?.name ?? "";
   $("expense-amount").value = expense ? typed(expense.amount) : "";
   $("expense-form").elements.kind.value = expense?.kind ?? "essential";
+  $("expense-category").value = expense?.category ?? "other";
   $("expense-remove").hidden = !expense;
   $("expense-status").textContent = "";
   validate([[$("expense-name"), ""], [$("expense-amount"), ""]]);
@@ -321,7 +450,35 @@ function openSaving() {
   $("saving-dialog").showModal();
 }
 
+/** A budget field for each category, and the category list in the expense window. */
+function setUpCategories() {
+  for (const [id, label] of CATEGORIES) {
+    $("expense-category").add(new Option(label, id));
+    const input = el("input", "");
+    input.id = `budget-${id}`;
+    input.inputMode = "decimal";
+    input.dir = "ltr";
+    input.autocomplete = "off";
+    $("category-fields").append(el("label", "", label, input));
+  }
+  $("category-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const amounts = CATEGORIES.map(([id]) => {
+      const text = $(`budget-${id}`).value.trim();
+      return [id, text ? parseAmount(text) : 0]; // empty = no budget
+    });
+    const bad = amounts.find(([, amount]) => amount === null);
+    $("category-error").textContent = bad ? AMOUNT_HELP : "";
+    if (bad) return $(`budget-${bad[0]}`).focus();
+    save(event.currentTarget.querySelector("button[type=submit]"), async () => {
+      for (const [id, amount] of amounts)
+        if (amount !== (state.categoryBudgets[id] ?? 0)) await store.setCategoryBudget(id, amount);
+    }, t("התקציב נשמר."));
+  });
+}
+
 function setUpForms() {
+  setUpCategories();
   const onSubmit = (id, handler) => $(id).addEventListener("submit", (event) => {
     event.preventDefault();
     handler(event.currentTarget, event.currentTarget.querySelector("button[type=submit]"));
@@ -329,15 +486,15 @@ function setUpForms() {
 
   onSubmit("income-form", (form, button) => {
     const income = parseAmount($("income").value);
-    if (validate([[$("income"), income === null ? AMOUNT_HELP : ""]])) save(button, () => store.setIncome(income), "ההכנסה נשמרה.");
+    if (validate([[$("income"), income === null ? AMOUNT_HELP : ""]])) save(button, () => store.setIncome(income), t("ההכנסה נשמרה."));
   });
 
   onSubmit("expense-form", (form, button) => {
     const name = $("expense-name").value.trim(), amount = parseAmount($("expense-amount").value);
-    if (!validate([[$("expense-name"), name ? "" : "צריך לתת שם להוצאה."],
+    if (!validate([[$("expense-name"), name ? "" : t("צריך לתת שם להוצאה.")],
       [$("expense-amount"), amount === null ? AMOUNT_HELP : ""]])) return;
-    const expense = { name, amount, kind: form.elements.kind.value }, id = editing?.id;
-    saveExpense(button, () => (id ? store.updateExpense(id, expense) : store.addExpense(expense)), id ? "ההוצאה עודכנה." : "ההוצאה נוספה.");
+    const expense = { name, amount, kind: form.elements.kind.value, category: $("expense-category").value }, id = editing?.id;
+    saveExpense(button, () => (id ? store.updateExpense(id, expense) : store.addExpense(expense)), id ? t("ההוצאה עודכנה.") : t("ההוצאה נוספה."));
   });
   const saveExpense = async (button, action, done) => {
     if (await save(button, action, done, (text) => { $("expense-status").textContent = text; })) $("expense-dialog").close();
@@ -345,69 +502,78 @@ function setUpForms() {
   $("add-expense").addEventListener("click", () => openExpense(null));
   $("expense-cancel").addEventListener("click", () => $("expense-dialog").close());
   $("expense-remove").addEventListener("click", (event) =>
-    saveExpense(event.currentTarget, () => store.removeExpense(editing.id), "ההוצאה הוסרה."));
+    saveExpense(event.currentTarget, () => store.removeExpense(editing.id), t("ההוצאה הוסרה.")));
 
   for (const id of ["add-saving", "home-add-saving"]) $(id).addEventListener("click", openSaving);
   $("saving-cancel").addEventListener("click", () => $("saving-dialog").close());
   onSubmit("saving-form", async (form, button) => {
     const amount = parseAmount($("saving-amount").value), date = $("saving-date").value;
-    if (!validate([[$("saving-amount"), amount === null ? AMOUNT_HELP : amount === 0 ? "הסכום צריך להיות גדול מ-0." : ""],
-      [$("saving-date"), DATE.test(date) && date <= today() ? "" : "צריך לבחור את התאריך של היום או תאריך שעבר."]])) return;
+    if (!validate([[$("saving-amount"), amount === null ? AMOUNT_HELP : amount === 0 ? t("הסכום צריך להיות גדול מ-0.") : ""],
+      [$("saving-date"), DATE.test(date) && date <= today() ? "" : t("צריך לבחור את התאריך של היום או תאריך שעבר.")]])) return;
     const contribution = { id: savingId, amount, date };
-    if (await save(button, () => store.addContribution(contribution), "החיסכון נוסף. כל הכבוד!",
+    if (await save(button, () => store.addContribution(contribution), t("החיסכון נוסף. כל הכבוד!"),
       (text) => { $("saving-status").textContent = text; })) $("saving-dialog").close();
+  });
+
+  $("cuts-cancel").addEventListener("click", () => $("cuts-dialog").close());
+  $("compare-again").addEventListener("click", () => { compareAgain = true; render(); });
+  $("remove-plan").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    if (await confirmChange(t("לבטל את התוכנית?"), t("כן, לבטל"), [t("היעד, ההוצאות והחיסכון יישארו כמו שהם.")]))
+      save(button, () => store.removePlan(), t("התוכנית בוטלה."));
   });
 
   onSubmit("goal-form", (form, button) => {
     const name = $("goal-name").value.trim(), target = parseAmount($("goal-target").value);
     const initialSaved = parseAmount($("goal-saved").value.trim() || "0"), deadline = $("goal-deadline").value;
-    if (validate([[$("goal-name"), name ? "" : "צריך לתת שם ליעד."],
-      [$("goal-target"), target === null ? AMOUNT_HELP : target === 0 ? "היעד צריך להיות גדול מ-0." : ""],
+    if (validate([[$("goal-name"), name ? "" : t("צריך לתת שם ליעד.")],
+      [$("goal-target"), target === null ? AMOUNT_HELP : target === 0 ? t("היעד צריך להיות גדול מ-0.") : ""],
       [$("goal-saved"), initialSaved === null ? AMOUNT_HELP : ""],
-      [$("goal-deadline"), DATE.test(deadline) && deadline > today() ? "" : "צריך לבחור תאריך עתידי."]]))
-      save(button, () => store.setGoal({ name, target, initialSaved, deadline }), "היעד נשמר.");
+      [$("goal-deadline"), DATE.test(deadline) && deadline > today() ? "" : t("צריך לבחור תאריך עתידי.")]]))
+      save(button, () => store.setGoal({ name, target, initialSaved, deadline }), t("היעד נשמר."));
   });
 
   $("fill-example").addEventListener("click", async (event) => {
     const button = event.currentTarget;
-    if (await save(button, saveExample, "אלה נתוני דוגמה. אפשר לשנות או להסיר כל פרט.")) fillForms();
+    if (await save(button, saveExample, t("אלה נתוני דוגמה. אפשר לשנות או להסיר כל פרט."))) fillForms();
   });
 }
 
 function setUpBrowserData() {
   const guest = createGuestStore();
   $("copy-yes").addEventListener("click", async (event) => {
-    if (await save(event.currentTarget, async () => store.importBudget(await guest.exportAll()), "התקציב הועתק לחשבון.")) fillForms();
+    if (await save(event.currentTarget, async () => store.importBudget(await guest.exportAll()), t("התקציב הועתק לחשבון."))) fillForms();
   });
   $("copy-no").addEventListener("click", () => { copyDeclined = true; render(); });
   $("clear-browser").addEventListener("click", async () => {
-    const question = [store.mode === "account" ? "התקציב שנשמר בלי חשבון יימחק מהדפדפן הזה. מה ששמור בחשבון יישאר."
-      : "ההכנסה, ההוצאות, היעד והחיסכון יימחקו מהדפדפן הזה, ואי אפשר לשחזר אותם."];
-    if (!await confirmChange("למחוק את הנתונים מהדפדפן?", "כן, למחוק", question)) return;
+    const question = [store.mode === "account" ? t("התקציב שנשמר בלי חשבון יימחק מהדפדפן הזה. מה ששמור בחשבון יישאר.")
+      : t("ההכנסה, ההוצאות, היעד, התוכנית והחיסכון יימחקו מהדפדפן הזה, ואי אפשר לשחזר אותם.")];
+    if (!await confirmChange(t("למחוק את הנתונים מהדפדפן?"), t("כן, למחוק"), question)) return;
     await guest.clear();
     location.reload(); // start clean, with empty forms
   });
 }
 
 function setUpSettings(user) {
-  $("mode").textContent = user ? `מחוברים בתור ${user.username}. הנתונים נשמרים בחשבון ונגישים מכל מכשיר.`
-    : "מצב אורח: הנתונים נשמרים רק בדפדפן הזה. עם חשבון הם נגישים מכל מכשיר.";
-  if (user) $("greeting").textContent = `שלום, ${user.username}`;
+  $("mode").textContent = user ? t("מחוברים בתור {name}. הנתונים נשמרים בחשבון ונגישים מכל מכשיר.", { name: user.username })
+    : t("מצב אורח: הנתונים נשמרים רק בדפדפן הזה. עם חשבון הם נגישים מכל מכשיר.");
+  if (user) $("greeting").textContent = t("שלום, {name}", { name: user.username });
   $("guest-links").hidden = Boolean(user);
   $("member-links").hidden = !user;
   $("celebrations").checked = celebrationsEnabled();
   $("celebrations").addEventListener("change", (event) => {
-    if (!setCelebrationsEnabled(event.currentTarget.checked)) say("הבחירה תקפה רק עד סגירת הדף.");
+    if (!setCelebrationsEnabled(event.currentTarget.checked)) say(t("הבחירה תקפה רק עד סגירת הדף."));
   });
 }
 
 /** An invented student budget (profile "dana" in tests/vectors.json), offered only when nothing is saved yet. */
 async function saveExample() {
   await store.setIncome(400000);
-  for (const [name, amount, kind] of [["שכר דירה וחשבונות", 180000, "essential"], ["אוכל וסופר", 80000, "essential"],
-    ["תחבורה ציבורית", 25000, "essential"], ["קפה ומסעדות", 25000, "flexible"], ["מנויים וסטרימינג", 10000, "flexible"]])
-    await store.addExpense({ name, amount, kind });
-  await store.setGoal({ name: "מחשב נייד", target: 600000, initialSaved: 0, deadline: addMonths(today(), 6) });
+  for (const [name, amount, kind, category] of [[t("שכר דירה וחשבונות"), 180000, "essential", "other"],
+    [t("אוכל וסופר"), 80000, "essential", "food"], [t("תחבורה ציבורית"), 25000, "essential", "transport"],
+    [t("קפה ומסעדות"), 25000, "flexible", "fun"], [t("מנויים וסטרימינג"), 10000, "flexible", "subscriptions"]])
+    await store.addExpense({ name, amount, kind, category });
+  await store.setGoal({ name: t("מחשב נייד"), target: 600000, initialSaved: 0, deadline: addMonths(today(), 6) });
 }
 
 export async function initPlan() {
@@ -416,7 +582,11 @@ export async function initPlan() {
     const user = auth ? await auth.getUser() : null;
     store = await getStore(auth);
     setUpSettings(user);
+    updateGift = setUpGift({ boxes: [$("gift"), $("home-gift")], dialog: $("gift-dialog"), today,
+      record: (gift, button) => save(button, () => store.addGift(gift), t("ההוצאה נוספה."), (text) => say(text, "error")) });
     await load();
+    if (auth && !user && !hasBudget(state)) showWelcome(); // someone new, on a site that has accounts
+    setUpPurchase(() => ({ ...budgetNow(), spentOnce: giftsThisMonth() }), today);
   } catch (e) {
     say(e.message, "error"); // never fall back to guest data when an account can't be reached
     return;

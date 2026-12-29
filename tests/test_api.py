@@ -3,6 +3,7 @@
 They use a real Postgres that runs only on this computer (package pgserver, data in .localdb/test), never Neon:
 the database address is not configurable here on purpose, because every test empties the tables.
 """
+import os
 import re
 from pathlib import Path
 
@@ -19,18 +20,22 @@ RAHAF = {"username": "rahaf_test", "email": "rahaf@example.com", "password": "co
 DANIA = {"username": "דניה", "email": "dania@example.com", "password": "battery-staple"}
 RENT = {"name": "שכר דירה", "amount": 220000, "kind": "essential"}
 SAVING = {"id": "11111111-1111-4111-8111-111111111111", "amount": 20050, "date": "2026-12-27"}
+PLAN = {"monthly": 75000, "start": "2026-12-27", "target": 600000, "deadline": "2027-08-27"}
 GOAL = {"name": "מחשב", "target": 600000, "initialSaved": 5000, "deadline": "2027-06-20"}
 
 
 @pytest.fixture(scope="session")
 def db_url():
-    data = ROOT / ".localdb" / "test"
+    # TEST_PART=2 gives a second run its own local folder, so two halves can run at the same time.
+    part = os.environ.get("TEST_PART", "")
+    assert re.fullmatch(r"\d?", part), "TEST_PART is one digit"
+    data = ROOT / ".localdb" / f"test{part}"
     data.mkdir(parents=True, exist_ok=True)
     server = pgserver.get_server(data)
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -203,7 +208,7 @@ def test_data_is_saved_and_comes_back_in_another_browser(rahaf, new_browser):
     other = new_browser()
     login(other, RAHAF)
     assert other.get("/api/income").json == {"income": 430000}
-    assert other.get("/api/expenses").json == {"expenses": [{"id": added.json["expense"]["id"], **RENT}]}
+    assert other.get("/api/expenses").json == {"expenses": [{"id": added.json["expense"]["id"], **RENT, "category": "other"}]}
     assert other.get("/api/goal").json == {"goal": GOAL}, "one goal per user: the second replaced the first"
 
 
@@ -263,6 +268,7 @@ def test_users_only_reach_their_own_data(rahaf, new_browser, sql):
     ("PUT", "expenses/00000000-0000-0000-0000-000000000000"), ("GET", "goal"), ("PUT", "goal"),
     ("POST", "import"), ("GET", "contributions"), ("POST", "contributions"),
     ("DELETE", "contributions/00000000-0000-0000-0000-000000000000"),
+    ("GET", "plan"), ("PUT", "plan"), ("DELETE", "plan"), ("GET", "rejections"), ("PUT", "rejections/alt_a"),
 ])
 def test_guests_get_no_account_data(browser, method, path):
     r = browser.open(f"/api/{path}", method=method, json={})
@@ -275,6 +281,8 @@ def test_delete_account_needs_the_password_and_removes_everything(rahaf, new_bro
     rahaf.put("/api/goal", json=GOAL)
     rahaf.post("/api/expenses", json=RENT)
     assert rahaf.post("/api/contributions", json=SAVING).status_code == 201
+    assert rahaf.put("/api/plan", json=PLAN).status_code == 200
+    assert rahaf.put("/api/rejections/alt_a", json={"fingerprint": "0123456789abcdef"}).status_code == 200
     new_browser().post("/api/signup", json=DANIA)
 
     assert rahaf.delete("/api/me", json={"password": "wrong-password"}).json == {"error": "wrong_password"}
@@ -282,7 +290,7 @@ def test_delete_account_needs_the_password_and_removes_everything(rahaf, new_bro
     assert rahaf.delete("/api/me", json={"password": RAHAF["password"]}).status_code == 200
     assert rahaf.get("/api/me").json == {"user": None}
     assert [r[0] for r in sql("select username from users")] == [DANIA["username"]]
-    for table in ("budgets", "expenses", "goals", "contributions"):
+    for table in ("budgets", "expenses", "goals", "contributions", "plans", "rejections"):
         assert sql(f"select count(*) from {table}").fetchone()[0] == 0
     assert sql("select count(*) from sessions").fetchone()[0] == 1
 
@@ -329,7 +337,7 @@ def test_behind_the_host_the_attempt_limit_follows_the_visitors_real_address(db_
 def test_an_expense_can_be_edited_and_keeps_its_place(rahaf):
     first = rahaf.post("/api/expenses", json=RENT).json["expense"]
     second = rahaf.post("/api/expenses", json={**RENT, "name": "קפה"}).json["expense"]
-    changed = {"name": "שכירות", "amount": 230050, "kind": "flexible"}
+    changed = {"name": "שכירות", "amount": 230050, "kind": "flexible", "category": "fun"}
     r = rahaf.put(f"/api/expenses/{first['id']}", json=changed)
     assert (r.status_code, r.json) == (200, {"expense": {"id": first["id"], **changed}})
     assert rahaf.get("/api/expenses").json["expenses"] == [{"id": first["id"], **changed}, second]
@@ -473,3 +481,119 @@ def test_savings_of_other_users_are_out_of_reach(rahaf, new_browser):
     # The same id from another user is a separate saving, and says nothing about the first one.
     assert dania.post("/api/contributions", json={**SAVING, "amount": 7}).status_code == 201
     assert rahaf.get("/api/contributions").json == {"contributions": [SAVING]}
+
+
+# ---------- the confirmed plan and rejected suggestions (D5, D6) ----------
+CONFIRMED = {"plan": {"monthly": 75000, "start": "2026-12-27"}}
+FUN = {"name": "קפה", "amount": 25000, "kind": "flexible"}
+
+
+def test_confirming_a_plan_updates_the_goal_and_replaces_the_old_plan(rahaf):
+    assert rahaf.get("/api/plan").json == {"plan": None}
+    assert rahaf.put("/api/plan", json=PLAN).json == {"error": "no_goal"}
+    rahaf.put("/api/goal", json=GOAL)
+    r = rahaf.put("/api/plan", json=PLAN)
+    assert (r.status_code, r.json) == (200, CONFIRMED)
+    assert rahaf.get("/api/plan").json == CONFIRMED
+    assert rahaf.get("/api/goal").json == {"goal": {**GOAL, "deadline": "2027-08-27"}}
+    rahaf.put("/api/plan", json={**PLAN, "monthly": 5})
+    assert rahaf.get("/api/plan").json["plan"]["monthly"] == 5
+
+
+def test_other_changes_never_touch_the_plan(rahaf):
+    rahaf.put("/api/goal", json=GOAL)
+    rahaf.put("/api/plan", json=PLAN)
+    rahaf.put("/api/income", json={"income": 1})
+    rahaf.put("/api/goal", json={**GOAL, "target": 900000})
+    rahaf.post("/api/contributions", json=SAVING)
+    assert rahaf.get("/api/plan").json == CONFIRMED
+    assert rahaf.delete("/api/plan", json={}).status_code == 200
+    assert rahaf.get("/api/plan").json == {"plan": None}
+    assert rahaf.get("/api/goal").json["goal"]["target"] == 900000
+
+
+def test_a_plan_can_reduce_flexible_expenses(rahaf):
+    rahaf.put("/api/goal", json=GOAL)
+    rahaf.post("/api/expenses", json=RENT)
+    fun = rahaf.post("/api/expenses", json=FUN).json["expense"]
+    body = {**PLAN, "changes": [{"id": fun["id"], "from": 25000, "to": 10000}]}
+    assert rahaf.put("/api/plan", json=body).status_code == 200
+    assert [e["amount"] for e in rahaf.get("/api/expenses").json["expenses"]] == [RENT["amount"], 10000]
+    # Sent again by mistake: refused, so the expense is never reduced twice.
+    r = rahaf.put("/api/plan", json=body)
+    assert (r.status_code, r.json) == (409, {"error": "expenses_changed"})
+    assert rahaf.get("/api/expenses").json["expenses"][1]["amount"] == 10000
+
+
+def test_a_plan_never_changes_an_essential_expense_or_someone_elses(rahaf, new_browser):
+    rahaf.put("/api/goal", json=GOAL)
+    rent = rahaf.post("/api/expenses", json=RENT).json["expense"]
+    fun = rahaf.post("/api/expenses", json=FUN).json["expense"]
+    ok = {"id": fun["id"], "from": 25000, "to": 0}
+    r = rahaf.put("/api/plan", json={**PLAN, "changes": [ok, {"id": rent["id"], "from": RENT["amount"], "to": 1}]})
+    assert r.status_code == 409
+    dania = new_browser()
+    dania.post("/api/signup", json=DANIA)
+    dania.put("/api/goal", json=GOAL)
+    assert dania.put("/api/plan", json={**PLAN, "changes": [ok]}).status_code == 409
+    assert [e["amount"] for e in rahaf.get("/api/expenses").json["expenses"]] == [RENT["amount"], 25000], "all or nothing"
+    assert rahaf.get("/api/goal").json == {"goal": GOAL}
+    assert rahaf.get("/api/plan").json == dania.get("/api/plan").json == {"plan": None}
+
+
+@pytest.mark.parametrize("change", [
+    {"monthly": 0}, {"monthly": 1.5}, {"start": "today"}, {"target": 0}, {"deadline": None}, {"changes": 5}, {"changes": [5]},
+    {"changes": [{"id": "x", "from": 5, "to": 1}]},
+    {"changes": [{"id": "11111111-1111-4111-8111-111111111111", "from": 5, "to": 6}]},
+])
+def test_bad_plans_are_refused(rahaf, change):
+    rahaf.put("/api/goal", json=GOAL)
+    assert rahaf.put("/api/plan", json={**PLAN, **change}).status_code == 400
+    assert rahaf.get("/api/plan").json == {"plan": None}
+
+
+def test_rejected_suggestions_are_remembered_per_user(rahaf, new_browser):
+    first, second = "0123456789abcdef", "fedcba9876543210"
+    assert rahaf.put("/api/rejections/alt_a", json={"fingerprint": first}).json == {"error": "no_goal"}
+    rahaf.put("/api/goal", json=GOAL)
+    for kind, value in (("alt_a", first), ("alt_b", first), ("alt_a", second), ("alt_a", second)):
+        assert rahaf.put(f"/api/rejections/{kind}", json={"fingerprint": value}).status_code == 200
+    assert rahaf.get("/api/rejections").json == {"rejections": [{"type": "alt_a", "fingerprint": second},
+                                                                {"type": "alt_b", "fingerprint": first}]}
+    assert rahaf.put("/api/rejections/alt_z", json={"fingerprint": first}).status_code == 400
+    for bad in ("ABC", "x" * 16, None, 5):
+        assert rahaf.put("/api/rejections/alt_c", json={"fingerprint": bad}).status_code == 400
+    dania = new_browser()
+    dania.post("/api/signup", json=DANIA)
+    assert dania.get("/api/rejections").json == {"rejections": []}
+
+
+def test_copying_brings_the_plan_and_rejections_too(rahaf):
+    extra = {**CONFIRMED, "rejections": [{"type": "alt_c", "fingerprint": "0123456789abcdef"}]}
+    assert rahaf.post("/api/import", json={**BUDGET, "goal": None, **extra}).status_code == 400
+    assert rahaf.post("/api/import", json={**BUDGET, **extra}).status_code == 201
+    assert rahaf.get("/api/plan").json == CONFIRMED
+    assert rahaf.get("/api/rejections").json == {"rejections": extra["rejections"]}
+    assert rahaf.get("/api/goal").json == {"goal": GOAL}, "copying a plan doesn't change the goal"
+
+
+def test_category_and_budget_are_saved_and_a_zero_removes_the_budget(rahaf):
+    rahaf.post("/api/expenses", json={**RENT, "category": "food"})
+    assert rahaf.get("/api/expenses").json["expenses"][0]["category"] == "food"
+    assert rahaf.put("/api/category-budgets/food", json={"amount": 120000}).status_code == 200
+    assert rahaf.get("/api/category-budgets").json == {"budgets": {"food": 120000}}
+    assert rahaf.put("/api/category-budgets/food", json={"amount": 0}).status_code == 200
+    assert rahaf.get("/api/category-budgets").json == {"budgets": {}}
+    assert rahaf.put("/api/category-budgets/cars", json={"amount": 100}).status_code == 400
+
+
+def test_a_gift_is_recorded_once_and_only_its_owner_sees_it(rahaf, new_browser):
+    gift = {"id": "3f2b1c9e-8a4d-4b6e-9f10-2c5d7e8a9b01", "name": "ice cream", "amount": 2000, "date": "2026-12-28"}
+    assert rahaf.post("/api/gifts", json=gift).status_code == 201
+    assert rahaf.post("/api/gifts", json=gift).status_code == 201
+    assert rahaf.get("/api/gifts").json == {"gifts": [gift]}
+    assert rahaf.get("/api/expenses").json == {"expenses": []}
+    assert rahaf.post("/api/gifts", json={**gift, "amount": 0}).status_code == 400
+    assert rahaf.delete(f"/api/gifts/{gift['id']}", json={}).status_code == 200
+    assert rahaf.get("/api/gifts").json == {"gifts": []}
+

@@ -1,0 +1,13 @@
+/* Reward Yourself */
+#gift, #home-gift { background: linear-gradient(135deg, var(--accent-soft), var(--amber-soft)); }
+#gift-dialog { width: min(560px, calc(100% - 24px)); max-height: 92vh; overflow-y: auto; }
+#gift-dialog > * { margin-block: 0 12px; }
+.gift-head { display: flex; align-items: center; gap: 12px; }
+.gift-big { font-size: 44px; line-height: 1; }
+.gift-budget { background: var(--amber-soft); color: var(--amber-ink); border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+.gift-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.gift-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border: 2px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font-weight: 400; text-align: center; }
+.gift-tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.gift-tile small { color: var(--muted); font-size: 12px; }
+.gift-picture { font-size: 40px; line-height: 1.2; width: 68px; height: 68px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); }
+.gift-price { font-weight: 700; }

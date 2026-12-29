@@ -1,0 +1,22 @@
+/* Planned budget against actual spending */
+.chart { display: flex; gap: 8px; }
+.chart-axis { display: flex; flex-direction: column; justify-content: space-between; height: 180px; font-size: 12px; color: var(--muted); direction: ltr; text-align: right; }
+.chart-groups { flex: 1; display: flex; gap: 4px; min-width: 0; background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 89.5px) top / 100% 180px no-repeat; }
+.chart-group { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-weight: 400; }
+.chart-bars { height: 180px; display: flex; align-items: flex-end; gap: 2px; }
+.chart-bars span { width: 16px; border-radius: 4px 4px 0 0; }
+.chart-bars .planned { background: #C7C5F4; }
+.chart-bars .actual { background: #4F46E5; }
+.chart-group.near .actual { background: #D97706; }
+.chart-group.over .actual { background: #C62828; }
+.chart-name { font-size: 13px; }
+.chart-none { font-size: 11px; color: var(--muted); min-height: 1.5em; }
+.chart-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 14px; }
+.chart-legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; }
+.chart-legend .planned::before { background: #C7C5F4; }
+.chart-legend .actual::before { background: #4F46E5; }
+.chart-legend .near::before { background: #D97706; }
+.chart-legend .over::before { background: #C62828; }
+.chart-detail, .chart-alert { border-radius: 12px; padding: 10px 14px; background: var(--accent-soft); }
+.chart-alert.near, .chart-detail.near { background: var(--amber-soft); color: var(--amber-ink); }
+.chart-alert.over, .chart-detail.over { background: var(--error-soft); color: var(--error); }

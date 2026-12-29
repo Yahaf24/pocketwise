@@ -46,3 +46,20 @@ a { color: var(--accent); font-weight: 700; }
 .status.ok { background: var(--accent-soft); color: var(--accent); }
 .status.error { background: var(--error-soft); color: var(--error); }
 .notice { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; }
+
+/* Language switch (js/i18n.js), and left-to-right alignment for English. */
+.lang { align-self: flex-end; border-color: var(--line); background: var(--surface); color: var(--accent); font-size: 14px; padding: 6px 16px; white-space: nowrap; }
+.top .lang { align-self: center; }
+.lang-dialog { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink);
+               width: min(360px, calc(100vw - 32px)); padding: 24px; text-align: center; }
+.lang-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+.lang-dialog::backdrop { background: rgb(18 18 43 / .6); }
+.lang-dialog h2 span { display: block; }
+.lang-dialog.first { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border: 0; border-radius: 0;
+                     background: var(--bg); align-items: center; justify-content: safe center; gap: 16px; }
+.lang-dialog.first img { flex: none; }
+.lang-dialog.first .brand { font-size: 28px; }
+.lang-dialog.first button { flex: none; width: min(320px, 100%); background: var(--surface); }
+.lang-dialog.first .button { flex: none; width: min(320px, 100%); }
+.lang-dialog.first p.muted { max-width: 340px; }
+html[dir="ltr"] input[type="email"], html[dir="ltr"] input[type="password"], html[dir="ltr"] input[dir="ltr"] { text-align: left; }
