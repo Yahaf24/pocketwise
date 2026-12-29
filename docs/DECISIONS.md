@@ -158,6 +158,8 @@ When the goal is reached, the app suggests a small present: up to 20, 50, 100, 1
 
 ## D21 (Proposed): dated one-time expenses and reports
 
-Built 29 Dec 2026. An expense is either monthly (as before, no date) or one-time with a date. One-time expenses are kept in the table of bought presents (006), which gets a category and essential/flexible (008_one_time_expenses.sql, only adds columns). A month's budget comparison counts the monthly expenses and that month's one-time ones. The reports screen counts only recorded data: week, year and date-range reports hold one-time expenses and savings only, and a comparison is shown only when the earlier period has records. Not built yet: history of income and monthly expenses, PDF and Excel.
+Built 29 Dec 2026. An expense is either monthly (as before, no date) or one-time with a date. One-time expenses are kept in the table of bought presents (006), which gets a category and essential/flexible (008_one_time_expenses.sql, only adds columns). A month's budget comparison counts the monthly expenses and that month's one-time ones. The reports screen counts only recorded data: week, year and date-range reports hold one-time expenses and savings only, and a comparison is shown only when the earlier period has records. Not built yet: history of income and monthly expenses.
+
+Updated 29 Dec 2026: the report can be saved as PDF through the browser's print window, and its expenses and savings downloaded as a CSV file that Excel opens. No library, and the files are made in the browser.
 
 Updated 29 Dec 2026: month comparison, a six-month chart, changes by category and short insights. They use one-time expenses and savings only, the data that has dates. A month before the first record is "no data", not zero. Insights are fixed sentences filled from the numbers, in the calm tone of D19, with no advice about investing.

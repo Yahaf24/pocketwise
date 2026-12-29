@@ -25,3 +25,22 @@
 .report-months { width: 100%; border-collapse: collapse; font-size: 14px; }
 .report-months th, .report-months td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: start; }
 .report-months[hidden] { display: none; }
+/* The PDF: the report alone, in light colours, on paper */
+.report-print-head { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  :root { --bg: #FFFFFF; --surface: #FFFFFF; --line: #DDDFF0; --ink: #1E1B4B; --muted: #565B7A;
+          --accent: #4338CA; --accent-soft: #E9E8FD; color-scheme: light; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; }
+  body { padding: 0; background: #fff; }
+  body header, body nav, #status, .report-download, #report-error, #report-search label, #report-search .report-pair,
+  #report-chart-detail, .report-hint, #view-reports > section { display: none !important; } /* that section picks the period */
+  .report-heading { break-before: page; margin-top: 0; }
+  main.plan { max-width: none; }
+  #view-reports .columns { display: block; }
+  #view-reports .card { margin-bottom: 10px; box-shadow: none; }
+  #view-reports .card:not(#report-search) { break-inside: avoid; }
+  #view-reports li, #view-reports tr { break-inside: avoid; }
+  .report-print-head { display: flex; align-items: center; gap: 10px; border-bottom: 3px solid var(--accent); padding-bottom: 8px; color: var(--accent); }
+  .report-print-head span { margin-inline-start: auto; color: var(--muted); font-size: 13px; }
+}
