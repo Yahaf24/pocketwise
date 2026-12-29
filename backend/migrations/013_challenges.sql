@@ -1,4 +1,4 @@
--- Saving challenges (docs/DECISIONS.md, D25). Badges are not stored apart: they follow completed_on.
+-- Saving challenges (docs/DECISIONS.md, D26). Badges are not stored apart: they follow completed_on.
 create table challenges (
   user_id      uuid not null references users (id) on delete cascade,
   id           uuid not null,

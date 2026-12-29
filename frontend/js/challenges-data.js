@@ -1,4 +1,4 @@
-// Saving challenges (D25): what a challenge asks and how far the user is, from what was really recorded.
+// Saving challenges (D26): what a challenge asks and how far the user is, from what was really recorded.
 // Pure functions, money in integer agorot, dates "YYYY-MM-DD". Nothing here changes the budget or the expenses.
 
 export const TYPES = ["save", "flex", "count", "streak", "check"];

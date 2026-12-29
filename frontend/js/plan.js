@@ -20,6 +20,7 @@ import { monthSpending } from "./reports-data.js";
 import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
 import { advise } from "./purchase.js";
 import { setUpWishlist } from "./wishlist.js";
+import { setUpAssistant } from "./assistant.js";
 import { spentFromFree } from "./wishlist-data.js";
 import { createGuestStore, getStore, hasBudget } from "./storage.js";
 import { showWelcome } from "./welcome.js";
@@ -28,7 +29,7 @@ const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const VIEWS = ["home", "budget", "goal", "wishlist", "challenges", "reports", "settings"];
+const VIEWS = ["home", "budget", "goal", "wishlist", "challenges", "assistant", "reports", "settings"];
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
@@ -797,6 +798,7 @@ export async function initPlan() {
       } });
     renderWishlist = setUpWishlist({ getState: () => state, budget: budgetNow, today, store: () => store, save, confirmChange,
       newGoal: (values) => renderGoals.open(null, values) });
+    setUpAssistant({ current: () => ({ state, budget: budgetNow() }), today });
     renderChallenges = setUpChallenges({ getState: () => state, today, store: () => store, save, confirmChange, say });
     renderReports = setUpReports(reportState, today, (record, button, showError) =>
     save(button, () => store.saveMonth(record), t("הנתונים של החודש תוקנו."), showError));

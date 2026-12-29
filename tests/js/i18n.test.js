@@ -7,7 +7,7 @@ import { EN } from "../../frontend/js/en.js";
 import { t } from "../../frontend/js/i18n.js";
 
 const PAGES = ["index.html", "privacy.html", "auth/account.html", "auth/forgot-password.html", "auth/login.html", "auth/signup.html"];
-const SCRIPTS = ["plan.js", "auth.js", "auth-pages.js", "auth-validation.js", "storage.js", "goal-light.js", "money-rain.js", "party-lights.js", "purchase.js", "welcome.js", "celebration-sound.js", "month-donut.js", "goal-meter.js", "category-chart.js", "gift.js", "reports.js", "reports-export.js", "month-editor.js", "goals.js", "goals-data.js", "wishlist.js", "wishlist-data.js", "challenges.js", "challenges-data.js"];
+const SCRIPTS = ["plan.js", "auth.js", "auth-pages.js", "auth-validation.js", "storage.js", "goal-light.js", "money-rain.js", "party-lights.js", "purchase.js", "welcome.js", "celebration-sound.js", "month-donut.js", "goal-meter.js", "category-chart.js", "gift.js", "reports.js", "reports-export.js", "month-editor.js", "goals.js", "goals-data.js", "wishlist.js", "wishlist-data.js", "assistant.js", "assistant-data.js", "challenges.js", "challenges-data.js"];
 const HEBREW = /[א-ת]/;
 const read = (path) => readFileSync(new URL(`../../frontend/${path}`, import.meta.url), "utf8");
 const missing = (texts) => [...new Set(texts)].filter((text) => HEBREW.test(text) && !(Object.hasOwn(EN, text) && Object.hasOwn(AR, text)));

@@ -1,4 +1,4 @@
-// Saving challenges (D25). Run: node --test "tests/js/*.test.js"
+// Saving challenges (D26). Run: node --test "tests/js/*.test.js"
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { badges, endOf, longestRun, progress, suggest } from "../../frontend/js/challenges-data.js";

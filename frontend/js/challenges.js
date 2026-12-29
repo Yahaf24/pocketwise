@@ -1,4 +1,4 @@
-// The saving challenges screen (D25). Joining, checking in and finishing only write to the challenges themselves:
+// The saving challenges screen (D26). Joining, checking in and finishing only write to the challenges themselves:
 // the budget and the expenses are never changed from here.
 
 import { locale, t } from "./i18n.js";

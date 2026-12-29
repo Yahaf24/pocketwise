@@ -110,7 +110,7 @@ function checkWish({ id, name, price, category = "other", priority = 2, notify =
   return { id, name: n, price, category, priority, notify, image };
 }
 
-/** A saving challenge (D25). It only describes a goal the user set for themselves. */
+/** A saving challenge (D26). It only describes a goal the user set for themselves. */
 function checkChallenge({ id, type, period, name = null, target, start, completedOn = null, checkins = [] }) {
   if (!["save", "flex", "count", "streak", "check"].includes(type) || !["week", "month"].includes(period)) throw new RangeError("bad challenge");
   const n = name === null ? null : String(name).trim();

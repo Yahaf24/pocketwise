@@ -1,4 +1,4 @@
-/* Saving challenges and badges (D25) */
+/* Saving challenges and badges (D26) */
 #view-challenges { display: flex; flex-direction: column; gap: 20px; }
 .challenge-safe { background: var(--amber-soft); color: var(--amber-ink); border-radius: 12px; padding: 10px 14px; }
 .challenge-list, .badge-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
