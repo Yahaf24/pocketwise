@@ -1,0 +1,22 @@
+/* "Is it worth buying?" and the wishlist (D24) */
+.verdict, .badge { border-radius: 12px; padding: 10px 14px; border-inline-start: 8px solid; }
+.verdict h3 { margin: 0 0 4px; }
+.verdict p { margin: 0; }
+.badge { font-weight: 700; }
+.green { background: #E3F6EC; color: #11573A; border-color: #1F9D66; }
+.orange { background: var(--amber-soft); color: var(--amber-ink); border-color: var(--amber); }
+.red { background: #FDE8E8; color: #8A1C1C; border-color: #D64545; }
+@media (prefers-color-scheme: dark) {
+  .green { background: #123B2A; color: #BDF0D6; }
+  .red { background: #45181C; color: #FFC9CC; }
+}
+#purchase-result dd.minus { font-weight: 700; }
+#purchase-slider { width: 100%; min-height: 44px; accent-color: var(--accent); }
+.impact, .ideas, .wish-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.impact li, .ideas li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.impact li.late strong { color: var(--amber-ink); background: var(--amber-soft); border-radius: 8px; padding: 2px 8px; }
+.wish-picture, #wish-preview { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; flex: none; }
+.wish-cards { margin-top: 12px; }
+.check { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.check input { width: 22px; min-height: 22px; }
+#purchase-sim[hidden], #wish-preview[hidden], #wish-image-remove[hidden] { display: none; }

@@ -93,7 +93,7 @@ export function setUpGoals({ getState, today, store, save, confirmChange, openSa
 
   function openGoal(goal, changes = {}) {
     editing = goal ?? { id: crypto.randomUUID(), name: "", target: "", initialSaved: 0, deadline: "",
-      priority: allGoals(getState()).length, archived: false, ...DEFAULT_STYLE };
+      priority: allGoals(getState()).length, archived: false, ...DEFAULT_STYLE, ...changes };
     const shown = { ...editing, ...changes }, styleOnly = editing.id === MAIN;
     $("goals-dialog-title").textContent = styleOnly ? t("צבע ואייקון ליעד {name}", { name: editing.name })
       : goal ? t("עריכת היעד") : t("יעד חדש");
@@ -251,5 +251,7 @@ export function setUpGoals({ getState, today, store, save, confirmChange, openSa
         el("p", "muted", t("נחסך החודש: "), money(thisMonth), ...(g.archived ? [" · ", t("בארכיון")] : [])));
     }));
   }
+  render.open = openGoal; // the wishlist opens a new goal with the product already filled in
+  render.open = openGoal; // the wishlist opens a new goal with the product already filled in
   return render;
 }

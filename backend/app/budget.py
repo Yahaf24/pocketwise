@@ -235,6 +235,62 @@ def _save_extra_saving(conn, user: dict, goal_id: UUID, saving: tuple) -> None:
                  " on conflict (user_id, id) do nothing", (user["id"], goal_id, *saving))
 
 
+MAX_WISHES = 50
+PICTURE = re.compile(r"data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+")
+
+
+def _wish(body: dict) -> tuple:
+    """A wish (D24), in the order of the columns of wishlist."""
+    priority, notify, image = body.get("priority", 2), body.get("notify", True), body.get("image")
+    if type(priority) is not int or priority not in (1, 2, 3):
+        raise ValidationError("priority", "1, 2 or 3")
+    if type(notify) is not bool:
+        raise ValidationError("notify", "true or false")
+    if image is not None and not (isinstance(image, str) and len(image) <= 24000 and PICTURE.fullmatch(image)):
+        raise ValidationError("image", "a small picture")
+    return (_uuid(body), _name(body), _agorot(body, "price", minimum=1), _category(body.get("category", "other")),
+            priority, notify, image)
+
+
+def _save_wish(conn, user: dict, wish: tuple) -> None:
+    conn.execute("insert into wishlist (user_id, id, name, price_agorot, category, priority, notify, image)"
+                 " values (%s, %s, %s, %s, %s, %s, %s, %s) on conflict (user_id, id) do update set name = excluded.name,"
+                 " price_agorot = excluded.price_agorot, category = excluded.category, priority = excluded.priority,"
+                 " notify = excluded.notify, image = excluded.image", (user["id"], *wish))
+
+
+@bp.get("/wishlist")
+def list_wishes():
+    with connect() as conn:
+        rows = conn.execute("select id, name, price_agorot, category, priority, notify, image from wishlist"
+                            " where user_id = %s order by priority, name, id", (require_user(conn)["id"],)).fetchall()
+    return jsonify(wishlist=[{"id": r["id"], "name": r["name"], "price": r["price_agorot"], "category": r["category"],
+                              "priority": r["priority"], "notify": r["notify"], "image": r["image"]} for r in rows])
+
+
+@bp.put("/wishlist/<uuid:wish_id>")
+def save_wish(wish_id: UUID):
+    with connect() as conn:
+        user = require_user(conn)
+        wish = _wish({**json_body(), "id": str(wish_id)})
+        others = conn.execute("select count(*) as n from wishlist where user_id = %s and id <> %s",
+                              (user["id"], wish_id)).fetchone()["n"]
+        if others >= MAX_WISHES:
+            raise ValidationError("id", "too many wishes")
+        _save_wish(conn, user, wish)
+    return jsonify(ok=True)
+
+
+@bp.delete("/wishlist/<uuid:wish_id>")
+def remove_wish(wish_id: UUID):
+    with connect() as conn:
+        removed = conn.execute("delete from wishlist where user_id = %s and id = %s",
+                               (require_user(conn)["id"], wish_id)).rowcount
+    if not removed:
+        raise ApiError(404, "not_found")
+    return jsonify(ok=True)
+
+
 @bp.get("/goals")
 def list_goals():
     with connect() as conn:
@@ -634,6 +690,7 @@ def import_budget():
         settings = [_category_setting(c) for c in _list(body, "categories")]
         history = [_past_month(m) for m in _list(body, "history")]
         extra = [(_extra_goal(g), [_contribution(c) for c in _list(g, "contributions")]) for g in _list(body, "extraGoals")]
+        wishes = [_wish(w) for w in _list(body, "wishlist")[:MAX_WISHES]]
         style = body.get("goalStyle")
         if style is not None:
             if not isinstance(style, dict):
@@ -645,6 +702,7 @@ def import_budget():
         used = conn.execute("select exists (select 1 from expenses where user_id = %(id)s)"
                             " or exists (select 1 from goals where user_id = %(id)s)"
                             " or exists (select 1 from extra_goals where user_id = %(id)s)"
+                            " or exists (select 1 from wishlist where user_id = %(id)s)"
                             " or exists (select 1 from budgets where user_id = %(id)s and monthly_income_agorot > 0)"
                             " as used", {"id": user["id"]}).fetchone()["used"]
         if used:
@@ -674,6 +732,8 @@ def import_budget():
                          " on conflict (user_id, id) do nothing", (user["id"], ids, amounts, dates))
         if goal and style:
             conn.execute("update goals set colour = %s, icon = %s, priority = %s where user_id = %s", (*style, user["id"]))
+        for wish in wishes:
+            _save_wish(conn, user, wish)
         for extra_goal, savings in extra:
             _save_extra_goal(conn, user, extra_goal)
             for saving in savings:

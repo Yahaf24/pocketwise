@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql", "012_wishlist.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -745,3 +745,28 @@ def test_a_guests_goals_are_copied(rahaf):
     assert rahaf.post("/api/import", json=body).status_code == 201
     listed = rahaf.get("/api/goals").json
     assert listed["main"]["icon"] == "fun" and listed["goals"] == [extra]
+
+def test_the_wishlist_changes_no_money(rahaf, new_browser):
+    one = "88888888-8888-4888-8888-888888888888"
+    wish = {"name": "Headphones", "price": 40000, "category": "electronics", "priority": 1, "notify": True,
+            "image": "data:image/jpeg;base64,AAAA"}
+    assert rahaf.put(f"/api/wishlist/{one}", json=wish).status_code == 200
+    assert rahaf.put(f"/api/wishlist/{one}", json={**wish, "price": 35000}).status_code == 200
+    assert rahaf.get("/api/wishlist").json["wishlist"] == [{**wish, "id": one, "price": 35000}]
+    assert rahaf.get("/api/gifts").json["gifts"] == [] and rahaf.get("/api/expenses").json["expenses"] == []
+    for bad in ({**wish, "price": 0}, {**wish, "priority": 4}, {**wish, "image": "https://example.com/a.jpg"},
+                {**wish, "image": "data:image/jpeg;base64," + "A" * 24000}, {**wish, "category": "x"}):
+        assert rahaf.put(f"/api/wishlist/{one}", json=bad).status_code == 400
+    stranger = new_browser()
+    assert stranger.get("/api/wishlist").status_code == 401
+    assert stranger.post("/api/signup", json=DANIA).status_code == 201
+    assert stranger.get("/api/wishlist").json == {"wishlist": []}
+    assert stranger.delete(f"/api/wishlist/{one}", json={}).status_code == 404
+    assert rahaf.delete(f"/api/wishlist/{one}", json={}).status_code == 200
+
+
+def test_a_guests_wishlist_is_copied(rahaf):
+    wish = {"id": "99999999-9999-4999-8999-999999999999", "name": "Bag", "price": 100, "category": "clothes",
+            "priority": 2, "notify": False, "image": None}
+    assert rahaf.post("/api/import", json={"income": 100, "expenses": [], "goal": None, "wishlist": [wish]}).status_code == 201
+    assert rahaf.get("/api/wishlist").json["wishlist"] == [wish]
