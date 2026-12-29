@@ -10,7 +10,8 @@ import { advise } from "./purchase.js";
  * Each part has its share of the income in percent, and its share of the ring (which is full when over).
  */
 export function monthSplit(budget, today) {
-  const { income, spent, saving, left } = advise(0, budget, today);
+  const advice = advise(0, budget, today), { income, saving, left } = advice;
+  const spent = advice.spent + (budget.spentOnce ?? 0); // monthly expenses and this month's one-time ones
   const whole = Math.max(income, spent + saving);
   const share = (value, of) => (of ? (100 * value) / of : 0);
   const parts = [["spent", spent], ["saving", saving], ["spare", Math.max(left, 0)]]
