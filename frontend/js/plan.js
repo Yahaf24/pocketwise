@@ -21,6 +21,7 @@ import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.j
 import { advise } from "./purchase.js";
 import { setUpWishlist } from "./wishlist.js";
 import { setUpAssistant } from "./assistant.js";
+import { setUpSimulator } from "./simulator.js";
 import { spentFromFree } from "./wishlist-data.js";
 import { earnedInMonth, createGuestStore, getStore, hasBudget } from "./storage.js";
 import { showWelcome } from "./welcome.js";
@@ -29,7 +30,7 @@ const $ = (id) => document.getElementById(id);
 const AMOUNT_HELP = t("צריך למלא סכום, למשל 1200 או 49.90.");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const VIEWS = ["home", "budget", "goal", "wishlist", "challenges", "assistant", "reports", "settings"];
+const VIEWS = ["home", "budget", "goal", "wishlist", "challenges", "assistant", "reports", "settings", "simulator"];
 
 let store;
 let savingId = null; // made when the savings window opens, so a double click is recorded once (D7)
@@ -37,6 +38,7 @@ let savingGoal = null; // the goal the savings window is for, when it is not the
 let renderGoals = () => {};
 let renderWishlist = () => {};
 let renderChallenges = () => {};
+let renderSimulator = () => {};
 let compareAgain = false; // the user asked to see rejected suggestions again (D5)
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
@@ -250,6 +252,7 @@ function render() {
   renderGoals();
   renderWishlist();
   renderChallenges();
+  renderSimulator();
   $("edit-goal").hidden = !goal; // without a goal the form is already the first thing to fill in
   if (!goal) {
     updateGift({ achieved: false });
@@ -857,6 +860,7 @@ export async function initPlan() {
       } });
     renderWishlist = setUpWishlist({ getState: () => state, budget: budgetNow, today, store: () => store, save, confirmChange,
       newGoal: (values) => renderGoals.open(null, values) });
+    renderSimulator = setUpSimulator({ getState: () => state, today });
     setUpAssistant({ current: () => ({ state, budget: budgetNow() }), today });
     renderChallenges = setUpChallenges({ getState: () => state, today, store: () => store, save, confirmChange, say });
     renderReports = setUpReports(reportState, today, (record, button, showError) =>
