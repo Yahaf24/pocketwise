@@ -28,6 +28,9 @@ form { display: flex; flex-direction: column; gap: 14px; }
 label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
 input { font: 16px var(--font); color: var(--ink); background: var(--bg);
         border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-height: 44px; }
+select { font: 16px var(--font); color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+         border-radius: 12px; padding: 0 12px; min-height: 48px; width: 100%; }
+select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 input[type="email"], input[type="password"] { direction: ltr; text-align: right; }
 input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 input[aria-invalid="true"] { border-color: var(--error); }

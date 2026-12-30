@@ -19,6 +19,12 @@ test("spending more than the income is reported, never a negative part", () => {
   assert.equal(Math.round(parts.reduce((sum, p) => sum + p.ring, 0)), 100);
 });
 
+test("this month's one-time expenses are part of what was spent", () => {
+  const { over, parts } = split({ income: 600000, savedThisMonth: 150000, spentOnce: 30000 });
+  assert.equal(over, 0);
+  assert.deepEqual(parts.map((p) => p.value), [330000, 150000, 120000]);
+});
+
 test("no income", () => {
   assert.equal(split({ income: 0 }).income, 0);
 });
