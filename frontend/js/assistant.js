@@ -4,7 +4,8 @@
 import { locale, t } from "./i18n.js";
 import { formatMoney } from "./engine.js";
 import { categoryName } from "./category-chart.js";
-import { monthly, overview, savingIdeas, savingPlan, struggles, topicOf, weekly, wishAdvice } from "./assistant-data.js";
+import { categoryIn, categorySpending, goalDates, monthly, overview, priceIn, purchaseAdvice, savingIdeas, savingPlan,
+  struggles, topicOf, topSpending, weekly, wishAdvice } from "./assistant-data.js";
 
 const $ = (id) => document.getElementById(id);
 const money = (agorot) => formatMoney(agorot);
@@ -13,6 +14,8 @@ const date = (iso, day = true) => new Date(`${iso}T00:00:00Z`).toLocaleDateStrin
 
 const QUESTIONS = [
   ["overview", t("מה המצב שלי החודש?")],
+  ["top", t("על מה אני מוציא הכי הרבה?")],
+  ["when", t("מתי אגיע ליעד?")],
   ["ideas", t("איפה אפשר לחסוך?")],
   ["struggles", t("למה קשה לי להגיע ליעדים?")],
   ["plan", t("תבנה לי תוכנית חיסכון")],
@@ -20,9 +23,19 @@ const QUESTIONS = [
   ["week", t("תובנות מהשבוע האחרון")],
   ["month", t("תובנות מהחודש")],
 ];
-const LINKS = { budget: t("לתקציב"), goal: t("ליעדים"), wishlist: t("לרשימת המשאלות"), reports: t("לדוחות") };
+const LINKS = { home: t("לכלי בדיקת הרכישה"), budget: t("לתקציב"), goal: t("ליעדים"), wishlist: t("לרשימת המשאלות"), reports: t("לדוחות") };
 
 const COLOURS = { green: t("ירוק"), orange: t("כתום"), red: t("אדום") };
+const MEANING = { green: t("זה נכנס בכסף הפנוי החודש."), orange: t("ההוצאות מכוסות, אבל זה יבוא על חשבון החיסכון."),
+  red: t("זה יגע בכסף שמיועד להוצאות החודשיות, או בחיסכון שכבר נרשם.") };
+
+function goalDate(g) {
+  if (g.type === "done") return t("{name}: כבר הגעתם ליעד. כל הכבוד!", { name: g.name });
+  if (g.type === "deadline") return t("ליעד {name} נשאר פחות מחודש. כדאי לעדכן את התאריך.", { name: g.name });
+  if (g.type === "unknown") return t("{name}: כרגע אין סכום חודשי ליעד הזה, ולכן אי אפשר להעריך מתי.", { name: g.name });
+  const line = t("{name}: אם תפרישו {amount} בחודש, בערך ב{date}.", { name: g.name, amount: money(g.monthly), date: date(g.date, false) });
+  return g.late ? `${line} ${t("התאריך שקבעתם הוא {date}.", { date: date(g.late) })}` : line;
+}
 
 function reason(r) {
   if (r.type === "noIncome") return t("עוד לא הוזנה הכנסה חודשית, ולכן אי אפשר לחשב כמה אפשר לחסוך.");
@@ -50,8 +63,37 @@ function insight(i) {
   return t("הוצאות גמישות: {amount} ({percent}% מההוצאות).", { amount, percent: i.percent });
 }
 
-/** The answer to one topic: { lines, items, links }. */
-export function answer(topic, state, budget, today) {
+/** The answer to one topic: { lines, items, links }. `text` is the question, for a price or a category in it. */
+export function answer(topic, state, budget, today, text = "") {
+  if (topic === "top") {
+    const list = topSpending(state, today);
+    if (!list.length) return { lines: [t("עוד לא נרשמו הוצאות החודש.")], links: ["budget"] };
+    return { lines: [t("לאן הולך הכסף החודש, כולל הוצאות קבועות וחד-פעמיות:")], items: list.map((c) =>
+      t("{name}: {amount} ({percent}% מההוצאות)", { name: categoryName(c.id), amount: money(c.amount), percent: c.percent })),
+    links: ["budget", "reports"] };
+  }
+  if (topic === "category") {
+    const c = categorySpending(state, categoryIn(text), today);
+    const lines = [t("בקטגוריה {name} יצאו החודש {amount}.", { name: categoryName(c.id), amount: money(c.amount) })];
+    if (c.planned !== null) lines.push(c.amount > c.planned ? reason({ type: "over", id: c.id, amount: c.amount - c.planned })
+      : t("בתקציב שתכננתם ({planned}) נשארו {left}.", { planned: money(c.planned), left: money(c.planned - c.amount) }));
+    return { lines, links: ["budget", "reports"] };
+  }
+  if (topic === "when") {
+    const list = goalDates(state, today);
+    if (!list.length) return { lines: [t("עוד אין יעד חיסכון פעיל. אפשר להגדיר אחד, ואז אבדוק איתכם.")], links: ["goal"] };
+    if (!state.income) return { lines: [t("כדי לנתח את המצב צריך קודם להזין את ההכנסה החודשית.")], links: ["budget"] };
+    return { lines: [t("לפי מה שנחסך עד עכשיו ומה שפנוי בכל חודש:")], items: list.map(goalDate), links: ["goal"] };
+  }
+  if (topic === "buy") {
+    if (!state.income) return { lines: [t("כדי לנתח את המצב צריך קודם להזין את ההכנסה החודשית.")], links: ["budget"] };
+    const price = priceIn(text), p = purchaseAdvice(price, state, budget, today);
+    return { lines: [t("בדקתי קנייה של {price}: {colour}.", { price: money(price), colour: COLOURS[p.colour] }), MEANING[p.colour]],
+      items: [t("פנוי לפני הרכישה: {amount}", { amount: money(p.before) }), t("אחרי הרכישה: {amount}", { amount: money(p.after) }),
+        ...(!p.short ? [] : p.date ? [t("בלי לגעת בחיסכון: בערך ב{date}", { date: date(p.date, false) })]
+          : [t("אין מספיק נתונים להעריך מתי זה ייכנס בלי לגעת בחיסכון.")]),
+        t("ההחלטה שלכם. בכלי הבדיקה שבעמוד הבית רואים גם את ההשפעה על כל יעד.")], links: ["home"] };
+  }
   if (topic === "overview") {
     const o = overview(state, today);
     if (!o.income) return { lines: [t("כדי לנתח את המצב צריך קודם להזין את ההכנסה החודשית.")], links: ["budget"] };
@@ -93,7 +135,8 @@ export function answer(topic, state, budget, today) {
   }
   if (topic === "wishes") {
     const list = wishAdvice(state, budget, today);
-    if (!list.length) return { lines: [t("אין כרגע מוצרים ברשימת המשאלות.")], links: ["wishlist"] };
+    if (!list.length) return { lines: [t("אין כרגע מוצרים ברשימת המשאלות."),
+      t("אפשר גם לכתוב לי שאלה עם מחיר, למשל: אפשר לקנות טלפון ב-2000?")], links: ["wishlist", "home"] };
     return { lines: [t("בדקתי כל מוצר בפני עצמו:")], items: list.map((w) => !w.colour
       ? t("{name} ({price}): צריך קודם להזין הכנסה.", { name: w.name, price: money(w.price) })
       : w.months === 0 ? t("{name} ({price}): {colour}, אפשר עכשיו.", { name: w.name, price: money(w.price), colour: COLOURS[w.colour] })
@@ -133,7 +176,7 @@ export function setUpAssistant({ current, today }) {
 
   function ask(question, topic) {
     const { state, budget } = current();
-    const { lines, items = [], links = [] } = answer(topic, state, budget, today());
+    const { lines, items = [], links = [] } = answer(topic, state, budget, today(), question);
     const reply = el("li", "bot", ...lines.map((line) => el("p", "", line)));
     if (items.length) reply.append(el("ul", "", ...items.map((item) => el("li", "", item))));
     if (links.length) reply.append(el("div", "chat-links", ...links.map((view) => {
