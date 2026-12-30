@@ -222,3 +222,9 @@ Each income has a name, a category (salary, scholarship, family, other), an amou
 - The monthly income is the sum of the fixed ones. Goals and plans use it only, so a single payment never looks like a monthly habit.
 - A one-time income has a date and counts in that month: home, budget, reports and the assistant.
 - An income saved before this becomes one fixed source, so nothing is lost. Run `015_income_sources.sql` before deploying.
+
+## D29 (Proposed): "What if?" simulator
+
+A screen that compares now with a possible change: income up or down, less of a flexible expense, a planned purchase.
+- It only calculates. Nothing is saved, and essential expenses are never offered for cutting.
+- The chosen goal gets what is free each month after the goals above it. A purchase is added to what is still to be saved.
