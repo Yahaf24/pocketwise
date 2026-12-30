@@ -198,6 +198,8 @@ Built 30 Dec 2026. A chat screen that answers from the user's own data with the 
 - Saving ideas touch flexible expenses only (rule 3); the example cut is 20%. A rejected suggestion stays hidden (D5).
 - Connecting an external AI later needs the team's approval of cost and privacy first.
 
+Updated 30 Dec 2026: typed questions also cover where most money goes, spending in one category, when a goal is reached, and a purchase with its price, checked like the home page's tool. Matching stays by words, with no AI service.
+
 ## D26 (Proposed): saving challenges and badges
 
 Weekly (7 days) and monthly (30 days) challenges: save an amount, keep one-time flexible expenses under an amount, keep the number of flexible purchases down, seven days of logging in a row (within two weeks; a day without spending can be checked in, so nobody buys to keep a streak), and a personal one. Progress is computed from the recorded savings and dated expenses, so monthly fixed expenses do not count. A saving challenge can't ask more than the period's share of the free money. Challenges never change the budget or the expenses. Badges follow the saved completion day (013_challenges.sql, run before deploying).
