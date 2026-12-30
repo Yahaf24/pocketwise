@@ -552,7 +552,6 @@ function fillGoalForm() {
   $("goal-deadline").value = goal.deadline;
 }
 function fillForms() {
-  $("category-details").open = !Object.keys(state.categoryBudgets).length; // nothing to compare with yet
   fillGoalForm();
 }
 

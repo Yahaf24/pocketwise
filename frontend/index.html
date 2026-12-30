@@ -142,15 +142,32 @@
 
   <section id="view-budget" class="view" hidden>
     <h1 tabindex="-1">התקציב שלי</h1>
+    <section class="card">
+      <div class="add-actions">
+        <button type="button" id="add-income" class="primary"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת הכנסה</button>
+        <button id="add-expense" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת הוצאה</button>
+      </div>
+      <dl id="summary"></dl>
+    </section>
     <div class="columns">
       <section class="card" aria-labelledby="incomes-title">
         <h2 id="incomes-title">ההכנסות שלי</h2>
-        <button type="button" id="add-income" class="primary">הוספת הכנסה</button>
         <ul id="incomes" class="expenses"></ul>
         <p id="no-incomes" class="muted">עוד לא נוספו הכנסות. אפשר להתחיל ממשכורת, מלגה או תמיכה מהמשפחה.</p>
-        <dl id="summary"></dl>
       </section>
       <div class="stack">
+      <section class="card" aria-labelledby="expenses-title">
+        <h2 id="expenses-title">הוצאות חודשיות</h2>
+        <p id="no-expenses" class="muted">עוד אין הוצאות. כדאי להתחיל מהגדולות: שכר דירה, אוכל, תחבורה.</p>
+        <ul id="expenses" class="expenses"></ul>
+      </section>
+      <section id="one-time" class="card" aria-labelledby="one-time-title" hidden>
+        <h2 id="one-time-title">הוצאות חד-פעמיות</h2>
+        <ul id="one-time-list" class="expenses"></ul>
+      </section>
+      </div>
+    </div>
+    <div class="columns">
       <section class="card" aria-labelledby="chart-title">
         <h2 id="chart-title">תקציב מול הוצאות בפועל</h2>
         <div id="category-chart" class="stack-small"></div>
@@ -173,17 +190,6 @@
           <ul id="category-list" class="expenses"></ul>
         </details>
       </section>
-      <section class="card" aria-labelledby="expenses-title">
-        <h2 id="expenses-title">הוצאות חודשיות</h2>
-        <p id="no-expenses" class="muted">עוד אין הוצאות. כדאי להתחיל מהגדולות: שכר דירה, אוכל, תחבורה.</p>
-        <ul id="expenses" class="expenses"></ul>
-        <button id="add-expense" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>הוספת הוצאה</button>
-      </section>
-      <section id="one-time" class="card" aria-labelledby="one-time-title" hidden>
-        <h2 id="one-time-title">הוצאות חד-פעמיות</h2>
-        <ul id="one-time-list" class="expenses"></ul>
-      </section>
-      </div>
     </div>
   </section>
 
