@@ -30,6 +30,8 @@ nav a[aria-current] { color: var(--accent); background: var(--accent-soft); }
           border: 2px solid var(--accent); font-weight: 600; text-decoration: none; }
 button .icon { width: 20px; height: 20px; vertical-align: -5px; margin-inline-end: 6px; }
 .danger { background: transparent; border-color: transparent; color: var(--error); }
+/* The two main actions of the budget page, side by side at its top. */
+.add-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .buttons { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; }
 .steps { margin: 0; padding-inline-start: 22px; }
 
