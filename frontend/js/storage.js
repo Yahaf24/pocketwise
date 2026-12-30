@@ -35,12 +35,14 @@ function checkCategorySetting({ id, name = null, colour, icon, hidden = false })
   if (typeof hidden !== "boolean" || (hidden && id === "other")) throw new RangeError("this category cannot be hidden");
   return { id, name: n, colour, icon, hidden };
 }
-function checkExpense({ name, amount, kind, category = "other" }) {
+function checkExpense({ name, amount, kind, category = "other", dueDay = null }) {
   const n = String(name ?? "").trim();
   if (!n || n.length > 60) throw new RangeError("expense name must be 1–60 characters");
   checkAgorot(amount);
   if (!KINDS.includes(kind)) throw new RangeError("kind must be essential or flexible");
-  return { name: n, amount, kind, category: checkCategory(category) };
+  // The day of the month it is paid, for the reminder (D30). Optional.
+  if (dueDay !== null && !(Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 31)) throw new RangeError("day must be 1–31");
+  return { name: n, amount, kind, category: checkCategory(category), ...(dueDay !== null && { dueDay }) };
 }
 function checkGoal({ name, target, initialSaved = 0, deadline }) {
   const n = String(name ?? "").trim();
