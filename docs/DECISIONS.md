@@ -140,7 +140,7 @@ Chosen by Rahaf after finding Nahla's Neon project: one database for the team, r
 
 ## D17 (Proposed): monthly donut on the home page
 
-The home page shows where the monthly income goes: expenses, saving for the goal (as in D16) and what stays free. When expenses and saving are higher than the income, the page calmly says how much more is needed, in soft amber and never red (supportive tone), and there is no negative part. Saving for the goal is named only when the income covers the expenses themselves. With a goal, the page shows the free money both before and after saving for it; a shortfall gets its own row and an amber arc (added 29 Dec 2026). It replaces the thin split bar. Colours were checked for colour blindness.
+The home page chart splits the monthly income between expenses and what stays free, always adding up to 100% (changed 30 Dec 2026: saving used to be a third slice, which could push the total past 100%). The monthly saving the goal needs and the amount missing for it are listed under the chart. When expenses alone are higher than the income, the chart is all expenses, an amber arc marks the uncovered part and the page calmly says how much, in soft amber and never red. With a goal, the page also shows the free money before and after saving for it. Colours were checked for colour blindness.
 
 ## D18 (Proposed): progress meter on the goal screen
 

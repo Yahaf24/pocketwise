@@ -199,8 +199,7 @@ function render() {
   const monthBudget = { ...budgetNow(), spentOnce: giftsThisMonth() };
   const once = monthBudget.spentOnce, free = s.balance - once;
   const month = monthSplit(monthBudget, today());
-  const saving = month.parts.find((p) => p.kind === "saving").value;
-  const left = month.over ? -month.over : month.parts.find((p) => p.kind === "spare").value;
+  const { saving, left } = month;
   $("balance-title").textContent = once
     ? free < 0 ? t("כרגע חסר לי החודש") : saving ? t("פנוי לי החודש, לפני חיסכון ליעד") : t("פנוי לי החודש")
     : free < 0 ? t("כרגע חסר לי בכל חודש") : saving ? t("פנוי לי בכל חודש, לפני חיסכון ליעד") : t("פנוי לי בכל חודש");
