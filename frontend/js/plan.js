@@ -22,6 +22,7 @@ import { advise } from "./purchase.js";
 import { setUpWishlist } from "./wishlist.js";
 import { setUpAssistant } from "./assistant.js";
 import { setUpSimulator } from "./simulator.js";
+import { renderAlerts } from "./alerts.js";
 import { spentFromFree } from "./wishlist-data.js";
 import { earnedInMonth, createGuestStore, getStore, hasBudget } from "./storage.js";
 import { showWelcome } from "./welcome.js";
@@ -231,9 +232,8 @@ function render() {
 
   const usage = categoryRows(monthSpending(expenses, state.gifts, today()), state.categoryBudgets);
   renderCategoryChart($("category-chart"), usage);
-  const alerts = usage.filter((row) => row.status === "near" || row.status === "over");
-  $("home-alerts").hidden = !alerts.length;
-  $("home-alerts-list").replaceChildren(...alerts.map((row) => el("p", row.status, sentence(row))));
+  renderAlerts($("home-alerts"), $("home-alerts-list"), { rows: usage, expenses, oneTime: state.gifts, goals: allGoals(state),
+    income: income + earned, spent: s.total_expenses + once }, today());
   $("category-hint").hidden = Object.keys(state.categoryBudgets).length > 0;
   $("no-expenses").hidden = expenses.length > 0;
   $("expenses").replaceChildren(...expenses.map((e) => expenseRow(e, true)));
@@ -378,7 +378,7 @@ function renderBrowserData(accountIsEmpty) {
 function expenseRow(e, editable) {
   const flexible = e.kind === "flexible";
   const row = el("li", "", categoryTile(e.category ?? "other"),
-    el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", categoryName(e.category))), money(e.amount));
+    el("span", "name", e.name, el("small", "", flexible ? t("גמישה") : t("חיונית"), " · ", categoryName(e.category), e.dueDay ? " · " + t("תשלום ב-{day} בחודש", { day: e.dueDay }) : "")), money(e.amount));
   if (editable) {
     const edit = el("button", "edit", icon("edit"));
     edit.type = "button";
@@ -576,9 +576,11 @@ function openExpense(expense) {
   $("expense-when").hidden = Boolean(expense); // an existing monthly expense stays monthly
   $("expense-form").elements.when.value = "monthly";
   $("expense-date-field").hidden = true;
+  $("expense-due-field").hidden = false;
+  $("expense-due").value = expense?.dueDay ?? "";
   $("expense-date").value = $("expense-date").max = today();
   $("expense-status").textContent = "";
-  validate([[$("expense-name"), ""], [$("expense-amount"), ""], [$("expense-date"), ""]]);
+  validate([[$("expense-name"), ""], [$("expense-amount"), ""], [$("expense-date"), ""], [$("expense-due"), ""]]);
   $("expense-dialog").showModal();
   // A new expense starts at the top of the list; an edited one shows its own category.
   if (expense) $("expense-categories").querySelector("input:checked")?.parentElement.scrollIntoView({ block: "nearest" });
@@ -720,8 +722,10 @@ function setUpForms() {
     const once = form.elements.when.value === "once", date = $("expense-date").value;
     if (!validate([[$("expense-name"), name ? "" : t("צריך לתת שם להוצאה.")],
       [$("expense-amount"), amount === null ? AMOUNT_HELP : once && amount === 0 ? t("הסכום צריך להיות גדול מ-0.") : ""],
-      [$("expense-date"), !once || (DATE.test(date) && date <= today()) ? "" : t("צריך לבחור את התאריך של היום או תאריך שעבר.")]])) return;
-    const expense = { name, amount, kind: form.elements.kind.value, category: form.elements.category.value }, id = editing?.id;
+      [$("expense-date"), !once || (DATE.test(date) && date <= today()) ? "" : t("צריך לבחור את התאריך של היום או תאריך שעבר.")],
+      [$("expense-due"), once || /^([1-9]|[12][0-9]|3[01])?$/.test($("expense-due").value.trim()) ? "" : t("צריך לכתוב יום בין 1 ל-31, או להשאיר ריק.")]])) return;
+    const dueDay = !once && $("expense-due").value.trim() ? Number($("expense-due").value.trim()) : null;
+    const expense = { name, amount, kind: form.elements.kind.value, category: form.elements.category.value, ...(dueDay && { dueDay }) }, id = editing?.id;
     saveExpense(button, () => (once ? store.addGift({ ...expense, id: onceId, date }) : id ? store.updateExpense(id, expense) : store.addExpense(expense)), id ? t("ההוצאה עודכנה.") : t("ההוצאה נוספה."), expense.category);
   });
   const saveExpense = async (button, action, done, category) => {
@@ -733,7 +737,9 @@ function setUpForms() {
   };
   $("add-expense").addEventListener("click", () => openExpense(null));
   $("expense-form").addEventListener("change", (event) => {
-    if (event.target.name === "when") $("expense-date-field").hidden = event.target.value !== "once";
+    if (event.target.name !== "when") return;
+    $("expense-date-field").hidden = event.target.value !== "once";
+    $("expense-due-field").hidden = event.target.value === "once";
   });
   $("expense-cancel").addEventListener("click", () => $("expense-dialog").close());
   $("expense-remove").addEventListener("click", (event) =>

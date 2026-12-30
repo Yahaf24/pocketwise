@@ -91,7 +91,20 @@ def _expense(body: dict) -> tuple[str, int, str, str]:
     name, amount, kind = _name(body), _agorot(body, "amount"), body.get("kind")
     if kind not in KINDS:
         raise ValidationError("kind", "essential or flexible")
-    return name, amount, kind, _category(body.get("category", "other"))
+    return name, amount, kind, _category(body.get("category", "other")), _due_day(body)
+
+
+def _due_day(body: dict) -> int | None:
+    """The day of the month a bill is paid (D30). Optional."""
+    day = body.get("dueDay")
+    if day is not None and (type(day) is not int or not 1 <= day <= 31):
+        raise ValidationError("dueDay", "a day of the month, 1 to 31")
+    return day
+
+
+def _public_expense(row: dict) -> dict:
+    """Without a payment day the field is left out."""
+    return {key: value for key, value in row.items() if key != "dueDay" or value is not None}
 
 
 def _goal(body: dict) -> dict:
@@ -598,34 +611,35 @@ def remove_income_source(income_id: UUID):
 @bp.get("/expenses")
 def list_expenses():
     with connect() as conn:
-        rows = conn.execute("select id, name, amount_agorot as amount, kind, category from expenses where user_id = %s"
-                            " order by created_at, id", (require_user(conn)["id"],)).fetchall()
-    return jsonify(expenses=rows)
+        rows = conn.execute('select id, name, amount_agorot as amount, kind, category, due_day as "dueDay" from expenses'
+                            " where user_id = %s order by created_at, id", (require_user(conn)["id"],)).fetchall()
+    return jsonify(expenses=[_public_expense(row) for row in rows])
 
 
 @bp.post("/expenses")
 def add_expense():
     with connect() as conn:
         user = require_user(conn)
-        row = conn.execute("insert into expenses (user_id, name, amount_agorot, kind, category) values (%s, %s, %s, %s, %s)"
-                           " returning id, name, amount_agorot as amount, kind, category",
+        row = conn.execute("insert into expenses (user_id, name, amount_agorot, kind, category, due_day) values (%s, %s, %s, %s, %s, %s)"
+                           ' returning id, name, amount_agorot as amount, kind, category, due_day as "dueDay"',
                            (user["id"], *_expense(json_body()))).fetchone()
         _record_month(conn, user)
-    return jsonify(expense=row), 201
+    return jsonify(expense=_public_expense(row)), 201
 
 
 @bp.put("/expenses/<uuid:expense_id>")
 def update_expense(expense_id: UUID):
     with connect() as conn:
         user = require_user(conn)
-        row = conn.execute("update expenses set name = %s, amount_agorot = %s, kind = %s, category = %s where id = %s and user_id = %s"
-                           " returning id, name, amount_agorot as amount, kind, category",
+        row = conn.execute("update expenses set name = %s, amount_agorot = %s, kind = %s, category = %s, due_day = %s"
+                           " where id = %s and user_id = %s"
+                           ' returning id, name, amount_agorot as amount, kind, category, due_day as "dueDay"',
                            (*_expense(json_body()), expense_id, user["id"])).fetchone()
         if row:
             _record_month(conn, user)
     if not row:
         raise ApiError(404, "not_found")
-    return jsonify(expense=row)
+    return jsonify(expense=_public_expense(row))
 
 
 @bp.delete("/expenses/<uuid:expense_id>")
@@ -865,13 +879,13 @@ def import_budget():
         for source in incomes:
             _save_income_source(conn, user, source)
         if expenses:
-            names, amounts, kinds, categories = map(list, zip(*expenses))
+            names, amounts, kinds, categories, due_days = map(list, zip(*expenses))
             # The list is shown by created_at, so each row is a microsecond later than the one before it.
-            conn.execute("insert into expenses (user_id, name, amount_agorot, kind, category, created_at)"
-                         " select %s, name, amount, kind, category, now() + place * interval '1 microsecond'"
-                         " from unnest(%s::text[], %s::bigint[], %s::text[], %s::text[])"
-                         " with ordinality as e(name, amount, kind, category, place)",
-                         (user["id"], names, amounts, kinds, categories))
+            conn.execute("insert into expenses (user_id, name, amount_agorot, kind, category, due_day, created_at)"
+                         " select %s, name, amount, kind, category, due_day, now() + place * interval '1 microsecond'"
+                         " from unnest(%s::text[], %s::bigint[], %s::text[], %s::text[], %s::smallint[])"
+                         " with ordinality as e(name, amount, kind, category, due_day, place)",
+                         (user["id"], names, amounts, kinds, categories, due_days))
         for gift in gifts:
             _save_gift(conn, user, gift)
         for setting in settings:

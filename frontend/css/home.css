@@ -37,6 +37,9 @@
 /* Cards */
 #view-home .card { border-radius: 22px; box-shadow: var(--shadow); min-width: 0; }
 #view-home .columns { gap: 20px; }
+.alert { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--lavender); }
+.alert p { flex: 1; margin: 0; font-weight: 600; }
+.alert-month, .alert-category { background: var(--amber-soft); color: var(--amber-ink); }
 
 /* Donut */
 #view-home .donut { width: 200px; height: 200px; }
