@@ -81,7 +81,7 @@ export function setUpMonthEditor(oneTimeExpenses, save) {
     editing = { month: month.month, removed: [] };
     $("month-title").textContent = t("תיקון הנתונים של {month}", { month: title });
     $("month-status").textContent = "";
-    $("month-income").value = text(month.income);
+    $("month-income").value = text(month.base);
     $("month-rows").replaceChildren(...month.expenses.map((e) => row(e, false)),
       ...oneTimeExpenses().filter((e) => e.date.startsWith(month.month)).map((e) => row(e, true)));
     $("month-dialog").showModal();

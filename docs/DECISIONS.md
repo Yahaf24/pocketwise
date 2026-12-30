@@ -211,3 +211,10 @@ The code is built and stays off until the team approves an email service.
 - Email goes over HTTPS (Brevo or Resend), because Railway blocks SMTP below its Pro plan.
 - To turn it on, in the host's settings only: `MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM`, `PUBLIC_URL`. Then name the service on the privacy page.
 - Run `014_password_resets.sql` before deploying: changing a password also removes pending links.
+
+## D28 (Proposed): several sources of income
+
+Each income has a name, a category (salary, scholarship, family, other), an amount and a kind: fixed or one-time.
+- The monthly income is the sum of the fixed ones. Goals and plans use it only, so a single payment never looks like a monthly habit.
+- A one-time income has a date and counts in that month: home, budget, reports and the assistant.
+- An income saved before this becomes one fixed source, so nothing is lost. Run `015_income_sources.sql` before deploying.

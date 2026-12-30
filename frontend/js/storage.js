@@ -122,17 +122,42 @@ function checkChallenge({ id, type, period, name = null, target, start, complete
   return { id, type, period, name: n, target, start, completedOn, checkins: [...new Set(checkins)].sort() };
 }
 
+export const INCOME_CATEGORIES = ["salary", "scholarship", "family", "other"];
+/** The id of the source made from a total that was saved before there were sources. */
+const OLD_INCOME = "00000000-0000-4000-8000-000000000000";
+
+/** One source of income (D28). An empty name is shown as "monthly income". */
+function checkIncome({ id, name = null, category, amount, kind, date = null }) {
+  const n = String(name ?? "").trim();
+  if (n.length > 60) throw new RangeError("income name must be up to 60 characters");
+  if (!INCOME_CATEGORIES.includes(category)) throw new RangeError("unknown income category");
+  if (kind !== "fixed" && kind !== "once") throw new RangeError("kind must be fixed or once");
+  checkAgorot(amount, { min: 1 });
+  if (kind === "once") checkDate(date);
+  return { id, name: n || null, category, amount, kind, date: kind === "once" ? date : null };
+}
+
+const fixedTotal = (incomes) => incomes.filter((i) => i.kind === "fixed").reduce((sum, i) => sum + i.amount, 0);
+
+/** The one-time incomes of this month: they count in this month only. */
+export const earnedInMonth = (incomes = [], today) =>
+  incomes.filter((i) => i.kind === "once" && i.date.startsWith(today.slice(0, 7))).reduce((sum, i) => sum + i.amount, 0);
+
 /** Is anything saved in this budget? */
-export const hasBudget = ({ income, expenses, goal, gifts, extraGoals, wishlist }) =>
-  Boolean(income || expenses.length || goal || gifts?.length || extraGoals?.length || wishlist?.length);
+export const hasBudget = ({ income, incomes, expenses, goal, gifts, extraGoals, wishlist }) =>
+  Boolean(income || incomes?.length || expenses.length || goal || gifts?.length || extraGoals?.length || wishlist?.length);
 
 // ---------- guest mode ----------
 export function createGuestStore(storage = globalThis.localStorage, now = () => new Date()) {
-  const empty = () => ({ version: 1, income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], categories: [], history: [], extraGoals: [], goalStyle: null, wishlist: [], challenges: [] });
+  const empty = () => ({ version: 1, income: 0, incomes: [], expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], categories: [], history: [], extraGoals: [], goalStyle: null, wishlist: [], challenges: [] });
   const read = () => {
     try {
       const data = JSON.parse(storage.getItem(GUEST_KEY));
-      return data?.version === 1 ? { ...empty(), ...data } : empty(); // older data has no savings or plan
+      if (data?.version !== 1) return empty();
+      const all = { ...empty(), ...data }; // older data has no savings or plan
+      // A total saved before there were sources is one fixed source.
+      if (!all.incomes.length && all.income) all.incomes = [{ id: OLD_INCOME, name: null, category: "other", amount: all.income, kind: "fixed", date: null }];
+      return all;
     } catch {
       return empty();
     }
@@ -154,7 +179,25 @@ export function createGuestStore(storage = globalThis.localStorage, now = () => 
       if (data.history.length) write(data);
       return data.history;
     },
-    async setIncome(agorot) { checkAgorot(agorot); const d = read(); d.income = agorot; write(d); },
+    async setIncome(agorot) {
+      checkAgorot(agorot);
+      const d = read();
+      d.incomes = d.incomes.filter((i) => i.kind !== "fixed");
+      if (agorot) d.incomes.push({ id: OLD_INCOME, name: null, category: "other", amount: agorot, kind: "fixed", date: null });
+      d.income = agorot; write(d);
+    },
+    async listIncomes() { return read().incomes; },
+    async saveIncome(income) {
+      const checked = checkIncome(income), d = read();
+      d.incomes = d.incomes.some((i) => i.id === checked.id) ? d.incomes.map((i) => (i.id === checked.id ? checked : i)) : [...d.incomes, checked];
+      d.income = fixedTotal(d.incomes);
+      checkAgorot(d.income);
+      write(d);
+    },
+    async removeIncome(id) {
+      const d = read();
+      d.incomes = d.incomes.filter((i) => i.id !== id); d.income = fixedTotal(d.incomes); write(d);
+    },
     async listExpenses() { return read().expenses; },
     async addExpense(expense) {
       const e = { id: crypto.randomUUID(), ...checkExpense(expense) };
@@ -297,6 +340,12 @@ export function createAccountStore(api) {
     async getIncome() { return (await send("GET", "income")).income; },
     async listHistory() { return (await send("GET", "history")).history; },
     async setIncome(agorot) { checkAgorot(agorot); await send("PUT", "income", { income: agorot }); },
+    async listIncomes() { return (await send("GET", "incomes")).incomes; },
+    async saveIncome(income) {
+      const { id, ...body } = checkIncome(income);
+      await send("PUT", `incomes/${encodeURIComponent(id)}`, body);
+    },
+    async removeIncome(id) { await send("DELETE", `incomes/${encodeURIComponent(id)}`); },
     async listExpenses() { return (await send("GET", "expenses")).expenses; },
     async addExpense(expense) { return (await send("POST", "expenses", checkExpense(expense))).expense; },
     async updateExpense(id, expense) {
@@ -353,11 +402,11 @@ export function createAccountStore(api) {
     async listRejections() { return (await send("GET", "rejections")).rejections; },
     async rejectSuggestion({ type, fingerprint }) { await send("PUT", `rejections/${type}`, { fingerprint }); },
     /** Copy a guest's exportAll() into this account. The server refuses if the account already has data. */
-    async importBudget({ income, expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [], history = [], extraGoals = [], goalStyle = null, wishlist = [], challenges = [] }) {
+    async importBudget({ income, incomes = [], expenses, goal, contributions, plan, rejections, categoryBudgets = {}, gifts = [], categories = [], history = [], extraGoals = [], goalStyle = null, wishlist = [], challenges = [] }) {
       checkAgorot(income);
       // Only months that are over: the server records this month from the data itself.
       const past = history.filter((m) => m.month < monthKey()).map((m) => ({ month: m.month, income: m.income, expenses: m.expenses.map(checkExpense) }));
-      await send("POST", "import", { income, expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
+      await send("POST", "import", { income, ...(incomes.length && { incomes: incomes.map(checkIncome) }), expenses: expenses.map(checkExpense), goal: goal && checkGoal(goal),
         contributions: contributions.map(checkContribution), plan: plan && checkPlan(plan), rejections, categoryBudgets, gifts: gifts.map(checkGift), ...(categories.length && { categories: categories.map(checkCategorySetting) }), ...(past.length && { history: past }),
         ...(extraGoals.length && { extraGoals: extraGoals.map((g) => ({ ...checkExtraGoal(g), contributions: g.contributions.map(checkContribution) })) }),
         ...(goalStyle && { goalStyle: { ...checkStyle(goalStyle), priority: goalStyle.priority ?? 0 } }),

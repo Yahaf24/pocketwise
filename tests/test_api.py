@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql", "012_wishlist.sql", "013_challenges.sql", "014_password_resets.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql", "012_wishlist.sql", "013_challenges.sql", "014_password_resets.sql", "015_income_sources.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -836,3 +836,29 @@ def test_asking_too_often_is_limited(browser, mailbox):
     for _ in range(3):
         assert browser.post("/api/password-reset", json={"email": "nobody@example.com"}).status_code == 200
     assert browser.post("/api/password-reset", json={"email": "nobody@example.com"}).status_code == 429
+
+
+# ---------- sources of income (D28) ----------
+SALARY = "10000000-0000-4000-8000-000000000001"
+PRESENT = "10000000-0000-4000-8000-000000000002"
+
+
+def test_an_existing_income_becomes_one_source(rahaf):
+    rahaf.put("/api/income", json={"income": 400000})
+    [source] = rahaf.get("/api/incomes").json["incomes"]
+    assert (source["amount"], source["kind"], source["name"]) == (400000, "fixed", None)
+
+
+def test_the_monthly_income_is_the_sum_of_the_fixed_sources(rahaf, new_browser):
+    salary = {"name": "Work", "category": "salary", "amount": 300000, "kind": "fixed"}
+    once = {"name": "Gift", "category": "family", "amount": 50000, "kind": "once", "date": "2026-01-15"}
+    assert rahaf.put(f"/api/incomes/{SALARY}", json=salary).status_code == 200
+    assert rahaf.put(f"/api/incomes/{PRESENT}", json=once).status_code == 200
+    assert rahaf.get("/api/income").json == {"income": 300000}
+    rahaf.put(f"/api/incomes/{SALARY}", json={**salary, "amount": 350000})
+    assert rahaf.get("/api/income").json == {"income": 350000}
+    assert len(rahaf.get("/api/incomes").json["incomes"]) == 2
+    assert rahaf.put(f"/api/incomes/{SALARY}", json={**salary, "category": "lottery"}).status_code == 400
+    assert rahaf.delete(f"/api/incomes/{SALARY}", json={}).status_code == 200
+    assert rahaf.get("/api/income").json == {"income": 0}
+    assert new_browser().get("/api/incomes").status_code == 401

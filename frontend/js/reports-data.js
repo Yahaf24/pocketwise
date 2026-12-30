@@ -81,7 +81,7 @@ export function monthSeries(oneTime, contributions, today, count = 6) {
  * Month by month from the first record, newest first (D22). A month without its own record had no change, so it
  * carries the one before it (`recorded` is false). Months before the first record are not listed at all.
  */
-export function monthHistory(history, oneTime, today, count = 12) {
+export function monthHistory(history, oneTime, today, count = 12, incomes = []) {
   const records = [...history].sort((a, b) => a.month.localeCompare(b.month));
   if (!records.length) return [];
   const [y, m] = parts(today), list = [];
@@ -90,7 +90,9 @@ export function monthHistory(history, oneTime, today, count = 12) {
     const record = records.findLast((r) => r.month <= month);
     if (!record) break;
     const fixed = total(record.expenses), once = total(inRange(oneTime, range));
-    list.push({ month, ...range, income: record.income, expenses: record.expenses, fixed, once, spent: fixed + once,
+    // `income` is all of the month's income; `base` is the fixed part that was saved, the one that can be corrected.
+    const extra = total(inRange(incomes.filter((i) => i.kind === "once"), range));
+    list.push({ month, ...range, income: record.income + extra, base: record.income, expenses: record.expenses, fixed, once, spent: fixed + once,
       recorded: record.month === month });
   }
   return list;
