@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/wishlist.css">
 <link rel="stylesheet" href="css/assistant.css">
 <link rel="stylesheet" href="css/challenges.css">
+<link rel="stylesheet" href="css/simulator.css">
 </head>
 <body class="app">
 <header class="top">
@@ -83,6 +84,11 @@
         <a class="button secondary" href="#budget">לכל התקציב</a>
       </section>
       <section id="home-gift" class="card" hidden></section>
+      <section class="card" aria-labelledby="sim-card-title">
+        <h2 id="sim-card-title">מה אם?</h2>
+        <p class="muted">בדקו איך שינוי בהכנסה, בהוצאות או רכישה ישפיעו על היעד.</p>
+        <a class="button primary" href="#simulator">לסימולטור</a>
+      </section>
       <section class="card" aria-labelledby="assistant-card-title">
         <h2 id="assistant-card-title">PocketWise Assistant</h2>
         <p class="muted">שאלו על התקציב, היעדים והרשימה שלכם.</p>
@@ -204,6 +210,37 @@
       <button type="submit" class="primary">שליחה</button>
     </form>
     <button type="button" id="chat-clear" class="secondary">שיחה חדשה</button>
+  </section>
+
+  <section id="view-simulator" class="view" hidden>
+    <h1 tabindex="-1">מה אם?</h1>
+    <p class="muted">בדקו איך שינוי אפשרי ישפיע על התקציב ועל היעד. זו הדמיה בלבד: שום דבר לא נשמר ולא משתנה בנתונים שלכם.</p>
+    <form id="sim-form" class="card" novalidate>
+      <label id="sim-goal-field" for="sim-goal">איזה יעד לבדוק
+        <select id="sim-goal"></select>
+      </label>
+      <div class="fields">
+        <label for="sim-direction">ההכנסה החודשית
+          <select id="sim-direction">
+            <option value="up">תגדל ב־</option>
+            <option value="down">תקטן ב־</option>
+          </select>
+        </label>
+        <label for="sim-income">סכום השינוי בהכנסה
+          <input id="sim-income" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="500">
+        </label>
+      </div>
+      <h2>הוצאות גמישות</h2>
+      <div id="sim-cuts"></div>
+      <p id="sim-no-cuts" class="muted">אין עדיין הוצאות גמישות להפחתה.</p>
+      <label for="sim-purchase">רכישה מתוכננת
+        <input id="sim-purchase" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="0">
+      </label>
+      <p id="sim-error" class="field-error" role="alert"></p>
+      <button type="reset" class="secondary">איפוס</button>
+    </form>
+    <div id="sim-summary" aria-live="polite"></div>
+    <div id="sim-results" class="stack"></div>
   </section>
 
   <section id="view-wishlist" class="view" hidden>

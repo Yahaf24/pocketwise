@@ -1,0 +1,10 @@
+/* "What if?" (D29): now against after, on the same scale. */
+#sim-cuts { display: flex; flex-direction: column; gap: 10px; }
+.sim-line { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 10px; padding: 5px 0; }
+.sim-when { color: var(--muted); font-size: 14px; }
+.sim-bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.sim-bar > span { display: block; height: 100%; border-radius: 6px; background: var(--muted); }
+.sim-line.after .sim-bar > span { background: var(--accent); }
+.sim-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 5px 0; }
+.sim-status .sim-when { width: 90px; }
+.sim-result { font-weight: 700; font-size: 18px; }
