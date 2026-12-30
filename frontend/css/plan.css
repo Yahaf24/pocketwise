@@ -52,6 +52,7 @@ button .icon { width: 20px; height: 20px; vertical-align: -5px; margin-inline-en
 .donut-legend li.over { --dot: var(--amber); font-weight: 700; }
 .hero .after { margin: 8px 0 0; font-weight: 600; }
 .hero .after.short { background: var(--amber-soft); color: var(--amber-ink); border-radius: 12px; padding: 8px 14px; }
+.donut-goal { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 6px; }
 .donut-over { color: var(--amber-ink); background: var(--amber-soft); border-radius: 12px; padding: 10px 14px; font-weight: 600; }
 .spent { --dot: #D9603B; } .saving { --dot: #1E9E75; } .spare { --dot: #4F46E5; }
 @media (prefers-color-scheme: dark) { .spare { --dot: #7C74F0; } }

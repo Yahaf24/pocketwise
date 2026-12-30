@@ -6,47 +6,50 @@ import { monthSplit, shortfall } from "../../frontend/js/month-donut.js";
 const expenses = [{ amount: 300000, kind: "essential" }];
 const split = (budget) => monthSplit({ expenses, goal: null, plan: null, ...budget }, "2026-12-28");
 
-test("expenses, saving and free money add up to the income", () => {
-  const { over, parts } = split({ income: 600000, savedThisMonth: 150000 });
-  assert.equal(over, 0);
-  assert.deepEqual(parts.map((p) => [p.value, p.percent]), [[300000, 50], [150000, 25], [150000, 25]]);
+const amounts = (parts) => parts.map((p) => [p.value, p.percent]);
+const total = (parts) => parts.reduce((sum, p) => sum + p.percent, 0);
+
+test("the chart splits the income between expenses and the free rest; saving is apart", () => {
+  const month = split({ income: 600000, savedThisMonth: 150000 });
+  assert.deepEqual(amounts(month.parts), [[300000, 50], [300000, 50]]);
+  assert.equal(month.saving, 150000);
+  assert.equal(month.left, 150000);
 });
 
-test("spending more than the income is reported, never a negative part", () => {
-  const { over, parts } = split({ income: 400000, savedThisMonth: 150000 });
-  assert.equal(over, 50000);
-  assert.equal(parts[2].value, 0);
-  assert.equal(Math.round(parts.reduce((sum, p) => sum + p.ring, 0)), 100);
+test("saving above what is free never pushes the percents past 100", () => {
+  const month = split({ income: 400000, plan: { monthly: 140000 }, goal: { target: 600000, saved: 0, deadline: "2027-06-01" } });
+  assert.equal(total(month.parts), 100);
+  assert.deepEqual([month.required, month.missing, month.above], [140000, 40000, 0]);
+  assert.match(shortfall(month), /₪400\./);
+});
+
+test("expenses above the income fill the chart, and the rest is reported apart", () => {
+  const month = split({ income: 200000, plan: { monthly: 50000 }, goal: { target: 600000, saved: 0, deadline: "2027-06-01" } });
+  assert.deepEqual(amounts(month.parts), [[300000, 100], [0, 0]]);
+  assert.equal(Math.round(month.parts.reduce((sum, p) => sum + p.ring, 0)), 100);
+  assert.deepEqual([month.required, month.missing, month.above], [50000, 50000, 100000]);
+  assert.doesNotMatch(shortfall(month), /חיסכון|לחסוך/);
+});
+
+test("rounding never breaks 100%", () => {
+  for (const income of [300001, 333333, 470000, 800000]) assert.equal(total(split({ income }).parts), 100);
 });
 
 test("this month's one-time expenses are part of what was spent", () => {
-  const { over, parts } = split({ income: 600000, savedThisMonth: 150000, spentOnce: 30000 });
-  assert.equal(over, 0);
-  assert.deepEqual(parts.map((p) => p.value), [330000, 150000, 120000]);
+  const month = split({ income: 600000, spentOnce: 30000 });
+  assert.deepEqual(month.parts.map((p) => p.value), [330000, 270000]);
+});
+
+test("money already saved this month is not counted as missing", () => {
+  const month = split({ income: 400000, savedThisMonth: 150000,
+    plan: { monthly: 140000 }, goal: { target: 600000, saved: 150000, deadline: "2027-06-01" } });
+  assert.equal(month.missing, 0);
 });
 
 test("no income", () => {
   assert.equal(split({ income: 0 }).income, 0);
 });
 
-test("when the income covers the expenses, the text is about saving for the goal", () => {
-  const { label, text } = shortfall(split({ income: 400000, savedThisMonth: 150000 }));
-  assert.match(label, /לחיסכון/);
-  assert.match(text, /כדי לחסוך ליעד החודש צריך עוד ₪500\./);
-});
-
-test("when the expenses alone are above the income, saving is not blamed", () => {
-  for (const savedThisMonth of [0, 50000]) {
-    const { label, text } = shortfall(split({ income: 200000, savedThisMonth }));
-    assert.doesNotMatch(label + text, /חיסכון|לחסוך/);
-    assert.match(text, savedThisMonth ? /₪1,500/ : /₪1,000/);
-  }
-});
-
-test("the shortfall text is supportive", () => {
-  for (const income of [200000, 400000]) {
-    const { label, text } = shortfall(split({ income, savedThisMonth: 150000 }));
-    assert.match(text, /בואו נבדוק יחד את האפשרויות/);
-    assert.doesNotMatch(label + text, /גירעון|גבוהים|חריגה/);
-  }
+test("when the month fits there is nothing to say", () => {
+  assert.equal(shortfall(split({ income: 600000 })), "");
 });

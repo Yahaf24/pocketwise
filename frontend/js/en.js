@@ -884,4 +884,7 @@ export const EN = {
   "שוב, לאימות": "Again, to confirm",
   "להתחברות": "Go to log in",
   "לבקש קישור חדש": "Ask for a new link",
+  "חיסכון חודשי נדרש ליעד": "Monthly saving the goal needs",
+  "חסר בחודש להגעה ליעד": "Missing each month to reach the goal",
+  "ההוצאות גבוהות מההכנסה ב-{amount}. בואו נבדוק יחד את האפשרויות.": "Expenses are {amount} above your income. Let's look at the options together.",
 };

@@ -1,4 +1,5 @@
-// The home page donut (D17): where this month's income goes — expenses, saving for the goal, and what stays free.
+// The home page donut (D17): how this month's income splits between expenses and what stays free; always 100%.
+// The monthly saving for the goal, and what is missing for it, are shown under the chart and not as slices.
 // The amounts come from the same calculation as "is it worth buying?" (D16), so saving is never counted twice.
 
 import { t } from "./i18n.js";
@@ -6,29 +7,32 @@ import { formatMoney } from "./engine.js";
 import { advise } from "./purchase.js";
 
 /**
- * All agorot. `over` is how much expenses + saving exceed the income (0 when they fit).
- * Each part has its share of the income in percent, and its share of the ring (which is full when over).
+ * All agorot. `parts` split the income: expenses (at most all of it) and the free rest.
+ * `above` is how much the expenses exceed the income. `required` is the monthly saving the goal asks for,
+ * `missing` how much of it this month can't cover. `left` is what stays after expenses and saving (may be negative).
  */
 export function monthSplit(budget, today) {
-  const advice = advise(0, budget, today), { income, saving, left } = advice;
-  const spent = advice.spent + (budget.spentOnce ?? 0); // monthly expenses and this month's one-time ones
-  const whole = Math.max(income, spent + saving);
-  const share = (value, of) => (of ? (100 * value) / of : 0);
-  const parts = [["spent", spent], ["saving", saving], ["spare", Math.max(left, 0)]]
-    .map(([kind, value]) => ({ kind, value, percent: Math.round(share(value, income)), ring: share(value, whole) }));
-  return { income, over: Math.max(-left, 0), parts };
+  const { income, saving, left } = advise(0, budget, today);
+  const required = advise(0, { ...budget, savedThisMonth: 0 }, today).saving;
+  const spent = income - saving - left; // monthly expenses and this month's one-time ones
+  const free = Math.max(income - spent, 0);
+  const spentPercent = income ? Math.min(Math.round((100 * spent) / income), 100) : 0;
+  const parts = [
+    { kind: "spent", value: spent, percent: spentPercent, ring: income ? (100 * (income - free)) / income : 0 },
+    { kind: "spare", value: free, percent: income ? 100 - spentPercent : 0, ring: income ? (100 * free) / income : 0 },
+  ];
+  const missing = Math.max(required - Math.max(free, budget.savedThisMonth ?? 0), 0);
+  return { income, parts, saving, left, required, missing, above: Math.max(spent - income, 0) };
 }
 
-const LABELS = { spent: t("הוצאות"), saving: t("חיסכון ליעד"), spare: t("יתרה פנויה"),
-  spareAfter: t("יתרה אחרי חיסכון") };
+const LABELS = { spent: t("הוצאות"), spare: t("יתרה פנויה") };
 const GAP = 0.8; // the white space between parts, in percent of the ring
 
-/** What to say when the month doesn't fit. Saving is named only when the income covers the expenses themselves. */
-export function shortfall({ income, over, parts }) {
-  const spent = parts.find((p) => p.kind === "spent").value;
-  return spent <= income
-    ? { label: t("עוד נדרש לחיסכון ליעד"), text: t("כדי לחסוך ליעד החודש צריך עוד {amount}. בואו נבדוק יחד את האפשרויות.", { amount: formatMoney(over) }) }
-    : { label: t("עוד נדרש החודש"), text: t("כדי לכסות את הכול החודש צריך עוד {amount}. בואו נבדוק יחד את האפשרויות.", { amount: formatMoney(over) }) };
+/** What to say when the month doesn't fit, or "" when it does. Saving isn't blamed for expenses above the income. */
+export function shortfall({ above, missing }) {
+  if (above) return t("ההוצאות גבוהות מההכנסה ב-{amount}. בואו נבדוק יחד את האפשרויות.", { amount: formatMoney(above) });
+  if (missing) return t("כדי לחסוך ליעד החודש צריך עוד {amount}. בואו נבדוק יחד את האפשרויות.", { amount: formatMoney(missing) });
+  return "";
 }
 
 function el(tag, className, ...children) {
@@ -51,7 +55,7 @@ function money(agorot) {
 }
 
 export function renderMonthDonut(box, budget, today) {
-  const split = monthSplit(budget, today), { income, over, parts } = split;
+  const split = monthSplit(budget, today), { income, parts, required, missing, above } = split;
   if (!income) {
     const link = el("a", "button secondary", t("הוספת הכנסה"));
     link.href = "#budget";
@@ -74,22 +78,22 @@ export function renderMonthDonut(box, budget, today) {
     start += size;
   }
 
-  // When expenses and saving don't fit, an amber arc marks the part above the income, and the last row says how much more is needed.
-  if (over) {
-    const length = (100 * over) / (income + over);
+  // Expenses above the income: an amber arc marks the part that the income doesn't cover.
+  if (above) {
+    const length = (100 * above) / (income + above);
     ring.append(svg("circle", { cx: 50, cy: 50, r: 48.5, class: "over-arc", pathLength: 100,
       "stroke-dasharray": `${length} ${100 - length}`, "stroke-dashoffset": length - 100, transform: "rotate(-90 50 50)" }));
   }
-  const saving = parts.find((p) => p.kind === "saving").value;
-  const rows = parts.map((part) => {
-    if (part.kind !== "spare") return { ...part, label: LABELS[part.kind] };
-    if (!over) return { ...part, label: saving ? LABELS.spareAfter : LABELS.spare };
-    return { kind: "over", value: over, percent: Math.round((100 * over) / income), label: shortfall(split).label };
-  });
-  const legend = el("ul", "donut-legend", ...rows.map(({ kind, value, percent, label }) =>
-    el("li", kind, el("span", "name", label), el("strong", "", money(value)), el("span", "muted", `${percent}%`))));
+  const row = (kind, label, value, percent) =>
+    el("li", kind, el("span", "name", label), el("strong", "", money(value)), el("span", "muted", percent));
+  const legend = el("ul", "donut-legend", ...parts.map((p) => row(p.kind, LABELS[p.kind], p.value, `${p.percent}%`)));
   const chart = el("div", "donut", ring, el("div", "donut-center", el("strong", "", money(income)), el("span", "muted", t("הכנסות"))));
   const lines = [el("div", "donut-row", chart, legend)];
-  if (over) lines.push(el("p", "donut-over", shortfall(split).text));
+  if (required) {
+    lines.push(el("ul", "donut-legend donut-goal", row("saving", t("חיסכון חודשי נדרש ליעד"), required, ""),
+      row(missing ? "over" : "saving", t("חסר בחודש להגעה ליעד"), missing, "")));
+  }
+  const message = shortfall(split);
+  if (message) lines.push(el("p", "donut-over", message));
   box.replaceChildren(...lines);
 }
