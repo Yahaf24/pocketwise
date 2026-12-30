@@ -143,15 +143,13 @@
   <section id="view-budget" class="view" hidden>
     <h1 tabindex="-1">התקציב שלי</h1>
     <div class="columns">
-      <form id="income-form" class="card" novalidate>
-        <h2>הכנסה חודשית</h2>
-        <label for="income">כמה כסף נכנס בחודש, בממוצע?
-          <input id="income" name="income" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="4000" aria-describedby="income-error">
-          <span id="income-error" class="field-error"></span>
-        </label>
-        <button type="submit" class="primary">שמירת ההכנסה</button>
+      <section class="card" aria-labelledby="incomes-title">
+        <h2 id="incomes-title">ההכנסות שלי</h2>
+        <button type="button" id="add-income" class="primary">הוספת הכנסה</button>
+        <ul id="incomes" class="expenses"></ul>
+        <p id="no-incomes" class="muted">עוד לא נוספו הכנסות. אפשר להתחיל ממשכורת, מלגה או תמיכה מהמשפחה.</p>
         <dl id="summary"></dl>
-      </form>
+      </section>
       <div class="stack">
       <section class="card" aria-labelledby="chart-title">
         <h2 id="chart-title">תקציב מול הוצאות בפועל</h2>
@@ -528,6 +526,41 @@
     </div>
   </form>
 </dialog>
+<dialog id="income-dialog" aria-labelledby="income-title">
+  <form id="income-form" novalidate>
+    <h2 id="income-title"></h2>
+    <p id="income-status" class="status error" role="alert"></p>
+    <label for="income-name">שם ההכנסה
+      <input id="income-name" name="name" maxlength="60" autocomplete="off" aria-describedby="income-name-error">
+      <span id="income-name-error" class="field-error"></span>
+    </label>
+    <label for="income-category">קטגוריה
+      <select id="income-category" name="category">
+        <option value="salary">משכורת</option>
+        <option value="scholarship">מלגה</option>
+        <option value="family">תמיכה מהמשפחה</option>
+        <option value="other">הכנסה נוספת</option>
+      </select>
+    </label>
+    <label for="income">סכום
+      <input id="income" name="amount" inputmode="decimal" autocomplete="off" dir="ltr" aria-describedby="income-error">
+      <span id="income-error" class="field-error"></span>
+    </label>
+    <fieldset>
+      <legend>סוג ההכנסה</legend>
+      <label class="choice"><input type="radio" name="kind" value="fixed" checked> קבועה (כל חודש)</label>
+      <label class="choice"><input type="radio" name="kind" value="once"> חד-פעמית</label>
+    </fieldset>
+    <label id="income-date-field" for="income-date" hidden>תאריך
+      <input id="income-date" type="date" aria-describedby="income-date-error">
+      <span id="income-date-error" class="field-error"></span>
+    </label>
+    <div class="buttons"><button type="submit" class="primary">שמירה</button>
+      <button id="income-cancel" type="button" class="secondary">ביטול</button>
+      <button id="income-remove" type="button" class="danger">הסרת ההכנסה</button></div>
+  </form>
+</dialog>
+
 <dialog id="expense-dialog" aria-labelledby="expense-title">
   <form id="expense-form" novalidate>
     <h2 id="expense-title"></h2>

@@ -8,6 +8,7 @@ import { BUILT_IN } from "./category-chart.js";
 import { moneyRain } from "./money-rain.js";
 import { DEFAULT_STYLE, MAIN, allGoals, completedOn, goalsPlan, passedMilestone, percentOf } from "./goals-data.js";
 import { spentFromFree } from "./wishlist-data.js";
+import { earnedInMonth } from "./storage.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -209,7 +210,7 @@ export function setUpGoals({ getState, today, store, save, confirmChange, openSa
     const { goals, plan } = current();
     const { rows } = plan;
     // The goals are judged by the monthly amounts; a one-time expense changes this month only, so it is said apart.
-    const once = spentFromFree(getState().gifts, goals, today()), free = plan.balance - once;
+    const once = spentFromFree(getState().gifts, goals, today()), free = plan.balance + earnedInMonth(getState().incomes, today()) - once;
     $("goals-total").hidden = !rows.length;
     $("goals-total").replaceChildren(
       el("p", "", t("סך החיסכון החודשי הנדרש לכל היעדים: "), el("strong", "", money(plan.need))),

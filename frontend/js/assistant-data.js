@@ -7,6 +7,7 @@ import { allGoals, goalsPlan } from "./goals-data.js";
 import { byCategory, inRange, insights, monthHistory, monthSpending, periodRange, previousRange, spendingOf, total }
   from "./reports-data.js";
 import { checkPurchase, sortWishes, spentFromFree } from "./wishlist-data.js";
+import { earnedInMonth } from "./storage.js";
 
 const CUT = 0.2; // the share of a flexible expense shown as an example of a saving
 
@@ -20,9 +21,10 @@ export function overview(state, today) {
   const summary = monthlySummary(state.income, state.expenses);
   const { goals, result } = goalsOf(state, today);
   const month = periodRange("month", today);
-  return { ...summary, once: total(inRange(state.gifts, month)),
+  const earned = earnedInMonth(state.incomes, today);
+  return { ...summary, income: summary.income + earned, once: total(inRange(state.gifts, month)),
     saved: total(inRange(goals.flatMap((g) => g.contributions), month)), need: result.need,
-    free: summary.balance - result.need - spentFromFree(state.gifts, goals, today) };
+    free: summary.balance + earned - result.need - spentFromFree(state.gifts, goals, today) };
 }
 
 /** Where saving is possible: flexible expenses only (rule 3), the biggest first, and categories over their budget. */

@@ -22,15 +22,15 @@ export function spentFromFree(oneTime, goals, today) {
  * `delay` is in months, null when it can't be calculated.
  */
 export function checkPurchase(price, budget, goals, today, planMonthly = null) {
-  const { income, expenses, spentOnce = 0 } = budget;
-  const advice = advise(price, budget, today);
+  const { expenses, spentOnce = 0 } = budget;
+  const advice = advise(price, budget, today), { income } = advice;
   const before = advice.left, after = before - price;
   const month = today.slice(0, 7);
   const saved = goals.reduce((sum, g) => sum + totalContributed(g.contributions.filter((c) => c.date.startsWith(month))), 0);
   const room = income - advice.spent - spentOnce - saved;
   const colour = !income ? null : after >= 0 ? "green" : price <= room ? "orange" : "red";
   const short = Math.max(price - Math.max(before, 0), 0);
-  const plan = goalsPlan(goals, income, expenses, today, planMonthly);
+  const plan = goalsPlan(goals, budget.income, expenses, today, planMonthly);
   const open = plan.rows.filter((row) => row.goal.saved < row.goal.target);
   const last = open.filter((row) => row.allocated > 0).at(-1);
   const impact = open.map((row) => ({ goal: row.goal,
