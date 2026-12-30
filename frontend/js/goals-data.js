@@ -2,7 +2,7 @@
 // Each goal is judged by the same assess() as the single goal, so the rules and the suggestions are the same.
 // Pure functions, money in integer agorot, dates as "YYYY-MM-DD".
 
-import { ALREADY_ACHIEVED, FEASIBLE, assess, monthlySummary, totalContributed } from "./engine.js";
+import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, assess, monthlySummary, totalContributed } from "./engine.js";
 
 export const MAIN = "main";
 export const MILESTONES = [25, 50, 75, 100];
@@ -58,6 +58,15 @@ export function goalsPlan(goals, income, expenses, today, planMonthly = null) {
   const need = rows.reduce((sum, row) => sum + row.need, 0);
   return { rows, balance, need, fits: need <= Math.max(balance, 0), short: Math.max(need - Math.max(balance, 0), 0),
     free: Math.max(balance - need, 0) };
+}
+
+/**
+ * The light of one goal (D11), from its row in goalsPlan(): reached, needs a change (the free money doesn't cover
+ * what it asks every month, after the goals above it, or its date is too close), or on track.
+ */
+export function goalState({ goal, status, short }) {
+  if (goal.saved >= goal.target) return "celebrate";
+  return status === NEEDS_UPDATED_INFO || short ? "off" : "on_track";
 }
 
 /**

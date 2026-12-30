@@ -147,6 +147,49 @@ def _save_income(conn, user: dict, income: int) -> None:
                  (user["id"], income))
 
 
+INCOME_CATEGORIES = ("salary", "scholarship", "family", "other")
+MAX_INCOMES = 100
+
+
+def _income(body: dict) -> tuple:
+    """One source of income (D28), in the order of the columns of income_sources. The name may be null."""
+    name, category, kind = body.get("name"), body.get("category"), body.get("kind")
+    if name not in (None, ""):
+        name = _name(body)
+    if category not in INCOME_CATEGORIES:
+        raise ValidationError("category", ", ".join(INCOME_CATEGORIES))
+    if kind not in ("fixed", "once"):
+        raise ValidationError("kind", "fixed or once")
+    received = parse_date(body.get("date"), "date") if kind == "once" else None
+    return _uuid(body), name or None, category, _agorot(body, "amount", minimum=1), kind, received
+
+
+def _save_income_source(conn, user: dict, income: tuple) -> None:
+    conn.execute("insert into income_sources (user_id, id, name, category, amount_agorot, kind, received_on)"
+                 " values (%s, %s, %s, %s, %s, %s, %s) on conflict (user_id, id) do update set name = excluded.name,"
+                 " category = excluded.category, amount_agorot = excluded.amount_agorot, kind = excluded.kind,"
+                 " received_on = excluded.received_on", (user["id"], *income))
+
+
+def _ensure_incomes(conn, user: dict) -> None:
+    """A total saved before there were sources becomes one fixed source, so nothing is lost."""
+    conn.execute("select 1 from users where id = %s for update", (user["id"],))  # two requests at once wait in line
+    conn.execute("insert into income_sources (user_id, id, category, amount_agorot, kind)"
+                 " select user_id, gen_random_uuid(), 'other', monthly_income_agorot, 'fixed' from budgets"
+                 " where user_id = %(id)s and monthly_income_agorot > 0"
+                 " and not exists (select 1 from income_sources where user_id = %(id)s)", {"id": user["id"]})
+
+
+def _sync_income(conn, user: dict) -> None:
+    """The monthly income used everywhere is the sum of the fixed sources."""
+    total = conn.execute("select coalesce(sum(amount_agorot), 0)::bigint as n from income_sources"
+                         " where user_id = %s and kind = 'fixed'", (user["id"],)).fetchone()["n"]
+    if total > MAX_AMOUNT_AGOROT:
+        raise ValidationError("amount", "the total income is too high")
+    _save_income(conn, user, total)
+    _record_month(conn, user)
+
+
 def _save_plan(conn, user: dict, plan: tuple[int, date]) -> None:
     conn.execute("insert into plans (user_id, monthly_agorot, start_on) values (%s, %s, %s) on conflict (user_id)"
                  " do update set monthly_agorot = excluded.monthly_agorot, start_on = excluded.start_on",
@@ -503,9 +546,53 @@ def set_income():
     with connect() as conn:
         user = require_user(conn)
         income = _agorot(json_body(), "income")
+        _ensure_incomes(conn, user)
+        conn.execute("delete from income_sources where user_id = %s and kind = 'fixed'", (user["id"],))
+        if income:
+            conn.execute("insert into income_sources (user_id, id, category, amount_agorot, kind)"
+                         " values (%s, gen_random_uuid(), 'other', %s, 'fixed')", (user["id"], income))
         _save_income(conn, user, income)
         _record_month(conn, user)
     return jsonify(income=income)
+
+
+@bp.get("/incomes")
+def list_incomes():
+    with connect() as conn:
+        user = require_user(conn)
+        _ensure_incomes(conn, user)
+        rows = conn.execute("select id, name, category, amount_agorot, kind, received_on from income_sources"
+                            " where user_id = %s order by created_at, id", (user["id"],)).fetchall()
+    return jsonify(incomes=[{"id": r["id"], "name": r["name"], "category": r["category"], "amount": r["amount_agorot"],
+                             "kind": r["kind"], "date": r["received_on"] and r["received_on"].isoformat()} for r in rows])
+
+
+@bp.put("/incomes/<uuid:income_id>")
+def save_income_source(income_id: UUID):
+    with connect() as conn:
+        user = require_user(conn)
+        income = _income({**json_body(), "id": str(income_id)})
+        _ensure_incomes(conn, user)
+        others = conn.execute("select count(*) as n from income_sources where user_id = %s and id <> %s",
+                              (user["id"], income_id)).fetchone()["n"]
+        if others >= MAX_INCOMES:
+            raise ValidationError("id", "too many incomes")
+        _save_income_source(conn, user, income)
+        _sync_income(conn, user)
+    return jsonify(ok=True)
+
+
+@bp.delete("/incomes/<uuid:income_id>")
+def remove_income_source(income_id: UUID):
+    with connect() as conn:
+        user = require_user(conn)
+        _ensure_incomes(conn, user)
+        removed = conn.execute("delete from income_sources where user_id = %s and id = %s", (user["id"], income_id)).rowcount
+        if removed:
+            _sync_income(conn, user)
+    if not removed:
+        raise ApiError(404, "not_found")
+    return jsonify(ok=True)
 
 
 @bp.get("/expenses")
@@ -752,6 +839,11 @@ def import_budget():
         extra = [(_extra_goal(g), [_contribution(c) for c in _list(g, "contributions")]) for g in _list(body, "extraGoals")]
         wishes = [_wish(w) for w in _list(body, "wishlist")[:MAX_WISHES]]
         challenges = [_challenge(c) for c in _list(body, "challenges")[:MAX_CHALLENGES]]
+        incomes = [_income(i) for i in _list(body, "incomes")[:MAX_INCOMES]]
+        if incomes:
+            income = sum(i[3] for i in incomes if i[4] == "fixed")
+            if income > MAX_AMOUNT_AGOROT:
+                raise ValidationError("incomes", "the total income is too high")
         style = body.get("goalStyle")
         if style is not None:
             if not isinstance(style, dict):
@@ -764,11 +856,14 @@ def import_budget():
                             " or exists (select 1 from goals where user_id = %(id)s)"
                             " or exists (select 1 from extra_goals where user_id = %(id)s)"
                             " or exists (select 1 from wishlist where user_id = %(id)s)"
+                            " or exists (select 1 from income_sources where user_id = %(id)s)"
                             " or exists (select 1 from budgets where user_id = %(id)s and monthly_income_agorot > 0)"
                             " as used", {"id": user["id"]}).fetchone()["used"]
         if used:
             raise ApiError(409, "account_not_empty")
         _save_income(conn, user, income)
+        for source in incomes:
+            _save_income_source(conn, user, source)
         if expenses:
             names, amounts, kinds, categories = map(list, zip(*expenses))
             # The list is shown by created_at, so each row is a microsecond later than the one before it.

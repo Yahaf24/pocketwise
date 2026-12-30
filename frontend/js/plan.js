@@ -4,7 +4,7 @@
 
 import { lang, locale, t } from "./i18n.js";
 import { getSession } from "./auth.js";
-import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
+import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { BUILT_IN, CATEGORIES, applyCategorySettings, categoryName, categoryRows, categoryTile, renderCategoryChart, sentence }
   from "./category-chart.js";
@@ -12,7 +12,7 @@ import { setUpChallenges } from "./challenges.js";
 import { setUpGift } from "./gift.js";
 import { goalMeter, meterFacts } from "./goal-meter.js";
 import { cheer, setUpGoals } from "./goals.js";
-import { MAIN, allGoals, goalsPlan, otherSaving } from "./goals-data.js";
+import { MAIN, allGoals, goalState, goalsPlan, otherSaving } from "./goals-data.js";
 import { renderGoalLight } from "./goal-light.js";
 import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { setUpReports } from "./reports.js";
@@ -22,7 +22,7 @@ import { advise } from "./purchase.js";
 import { setUpWishlist } from "./wishlist.js";
 import { setUpAssistant } from "./assistant.js";
 import { spentFromFree } from "./wishlist-data.js";
-import { createGuestStore, getStore, hasBudget } from "./storage.js";
+import { earnedInMonth, createGuestStore, getStore, hasBudget } from "./storage.js";
 import { showWelcome } from "./welcome.js";
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +41,8 @@ let compareAgain = false; // the user asked to see rejected suggestions again (D
 let guestData; // what is saved in this browser without an account
 let copyDeclined = false; // the user said "not now", so don't offer again in this visit
 let editing = null; // the expense open in the window, or null when adding a new one
-let state = { income: 0, expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], fingerprint: "" };
+let editingIncome = null, newIncomeId = null;
+let state = { income: 0, incomes: [], expenses: [], goal: null, contributions: [], plan: null, rejections: [], categoryBudgets: {}, gifts: [], fingerprint: "" };
 let updateGift = () => {};
 let renderReports = () => {};
 let shownSettings = null; // the category settings the controls were built from
@@ -133,7 +134,7 @@ const goalNow = (goal, contributions) =>
   ({ target: goal.target, saved: goal.initialSaved + totalContributed(contributions), deadline: goal.deadline });
 
 /** The budget as it is now, for the donut and for "is it worth buying?". */
-const budgetNow = () => ({ income: state.income, expenses: state.expenses, plan: state.plan,
+const budgetNow = () => ({ income: state.income, earnedOnce: earnedInMonth(state.incomes, today()), expenses: state.expenses, plan: state.plan,
   goal: state.goal && goalNow(state.goal, state.contributions),
   savedThisMonth: totalContributed(state.contributions.filter((c) => c.date.startsWith(today().slice(0, 7)))),
   otherSaving: otherSaving(allGoals(state), state.income, state.expenses, today()) });
@@ -173,10 +174,11 @@ function renderOneTime(gifts) {
 async function load() {
   const [income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history] = await Promise.all([store.getIncome(), store.listExpenses(),
     store.getGoal(), store.listContributions(), store.getPlan(), store.listRejections(), store.getCategoryBudgets(), store.listGifts(), store.listCategories(), store.listHistory()]);
+  const incomes = await store.listIncomes();
   const [{ main: mainStyle, goals: extraGoals }, wishlist] = await Promise.all([store.listGoals(), store.listWishes()]);
   const challenges = await store.listChallenges();
   applyCategorySettings(categories);
-  state = { income, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, mainStyle, extraGoals, wishlist, challenges, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
+  state = { income, incomes, expenses, goal, contributions, plan, rejections, categoryBudgets, gifts, categories, history, mainStyle, extraGoals, wishlist, challenges, fingerprint: goal ? await fingerprint(income, expenses, goalNow(goal, contributions)) : "" };
   guestData = await createGuestStore().exportAll();
   if (JSON.stringify(categories) !== shownSettings) {
     shownSettings = JSON.stringify(categories);
@@ -197,23 +199,24 @@ function render() {
   // With a goal there are two numbers: before saving for it (big) and after (the line under it).
   // They are about this month, so its one-time expenses are taken off too, as the assistant and the purchase check do (D21).
   const monthBudget = { ...budgetNow(), spentOnce: giftsThisMonth() };
-  const once = monthBudget.spentOnce, free = s.balance - once;
+  const once = monthBudget.spentOnce, earned = monthBudget.earnedOnce, free = s.balance + earned - once;
   const month = monthSplit(monthBudget, today());
-  const saving = month.parts.find((p) => p.kind === "saving").value;
-  const left = month.over ? -month.over : month.parts.find((p) => p.kind === "spare").value;
-  $("balance-title").textContent = once
+  const { saving, left } = month;
+  $("balance-title").textContent = once || earned
     ? free < 0 ? t("כרגע חסר לי החודש") : saving ? t("פנוי לי החודש, לפני חיסכון ליעד") : t("פנוי לי החודש")
     : free < 0 ? t("כרגע חסר לי בכל חודש") : saving ? t("פנוי לי בכל חודש, לפני חיסכון ליעד") : t("פנוי לי בכל חודש");
   $("balance").replaceChildren(money(Math.abs(free)));
-  $("balance-once").hidden = !once;
-  $("balance-once").textContent = once ? t("הוצאות חד-פעמיות החודש: {amount}.", { amount: formatMoney(once) }) : "";
+  $("balance-once").hidden = !once && !earned;
+  $("balance-once").textContent = [earned && t("הכנסות חד-פעמיות החודש: {amount}.", { amount: formatMoney(earned) }),
+    once && t("הוצאות חד-פעמיות החודש: {amount}.", { amount: formatMoney(once) })].filter(Boolean).join(" ");
   $("balance-after").hidden = !saving;
   $("balance-after").className = left < 0 ? "after short" : "after";
   $("balance-after").replaceChildren(free < 0 ? t("יחד עם החיסכון ליעד, בסך הכול: ")
     : left < 0 ? t("כדי לחסוך ליעד צריך עוד ") : t("אחרי חיסכון ליעד: נשארים "), money(Math.abs(left)));
   renderMonthDonut($("month-donut"), monthBudget, today());
   $("month-label").textContent = new Date().toLocaleDateString(locale, { month: "long", year: "numeric" });
-  $("stat-income").replaceChildren(money(income));
+  $("stat-income").replaceChildren(money(income + earned));
+  renderIncomes();
   $("stat-expenses").replaceChildren(money(s.total_expenses + totalContributed(thisMonth(state.gifts)))); // as in the reports
   $("stat-saved").replaceChildren(money(allGoals(state).filter((g) => !g.archived).reduce((sum, g) => sum + g.saved, 0)));
   // Whether the main goal follows its confirmed plan; the list of all goals and the reports use it too.
@@ -260,7 +263,9 @@ function render() {
   const review = Boolean(plan) && planNeedsReview(plan, a, current, today());
   // A plan on schedule is what counts, even when a new assessment from today would ask for more (D6).
   const onPlan = Boolean(plan) && !review && a.status !== ALREADY_ACHIEVED;
-  const light = onPlan ? goalLight(FEASIBLE) : goalLight(a.status);
+  // With several goals the main one gets what the goals above it leave, the same as on its card.
+  const light = goalState(goalsPlan(allGoals(state), income, expenses, today(), onPlan ? plan.monthly : null)
+    .rows.find((row) => row.goal.id === MAIN));
   renderGoalLight($("goal-light"), light);
   renderGoalLight($("home-light"), light, { previousLight: light }); // the same light, without celebrating twice
   $("home-goal").replaceChildren(...goalProgress(a, goal), ...(onPlan ? [planLine(plan, goal)]
@@ -320,6 +325,41 @@ function renderSavings(goal, contributions) {
   if (goal.initialSaved) rows.push(el("li", "", el("span", "name", t("סכום התחלתי")), money(goal.initialSaved)));
   if (!rows.length) rows.push(el("li", "muted", t("עוד אין חיסכון רשום. גם סכום קטן הוא התחלה.")));
   $("savings-list").replaceChildren(...rows);
+}
+
+const INCOME_LABELS = { salary: t("משכורת"), scholarship: t("מלגה"), family: t("תמיכה מהמשפחה"), other: t("הכנסה נוספת") };
+const incomeName = (i) => i.name || t("הכנסה חודשית");
+
+/** Every source of income (D28), with its category and whether it comes every month or once. */
+function renderIncomes() {
+  const incomes = state.incomes ?? [];
+  $("no-incomes").hidden = incomes.length > 0;
+  $("incomes").replaceChildren(...incomes.map((i) => {
+    const edit = el("button", "edit", icon("edit"));
+    edit.type = "button";
+    edit.setAttribute("aria-label", t("עריכת ההכנסה {name}", { name: incomeName(i) }));
+    edit.addEventListener("click", () => openIncome(i));
+    return el("li", "", el("span", "tile", icon("income")), el("span", "name", incomeName(i),
+      el("small", "", INCOME_LABELS[i.category], " · ", i.kind === "once" ? `${t("חד-פעמית")} · ${showDate(i.date)}` : t("קבועה"))), money(i.amount), edit);
+  }));
+}
+
+/** Open the window for a new income, or for changing or removing an existing one. */
+function openIncome(income) {
+  editingIncome = income?.id ?? null;
+  newIncomeId = income?.id ?? crypto.randomUUID(); // the same id if a save is tried again
+  $("income-title").textContent = income ? t("עריכת הכנסה") : t("הכנסה חדשה");
+  $("income-name").value = income ? incomeName(income) : "";
+  $("income-category").value = income?.category ?? "salary";
+  $("income").value = income ? typed(income.amount) : "";
+  $("income-form").elements.kind.value = income?.kind ?? "fixed";
+  $("income-date").value = income?.date ?? today();
+  $("income-date").max = today();
+  $("income-date-field").hidden = income?.kind !== "once";
+  $("income-remove").hidden = !income;
+  $("income-status").textContent = "";
+  for (const id of ["income-name", "income", "income-date"]) $(`${id}-error`).textContent = "";
+  $("income-dialog").showModal();
 }
 
 /** What a guest saved in this browser: offered to an empty account, and removable in the settings. */
@@ -514,8 +554,6 @@ function fillGoalForm() {
   $("goal-deadline").value = goal.deadline;
 }
 function fillForms() {
-  $("category-details").open = !Object.keys(state.categoryBudgets).length; // nothing to compare with yet
-  if (state.income) $("income").value = typed(state.income);
   fillGoalForm();
 }
 
@@ -654,10 +692,25 @@ function setUpForms() {
     handler(event.currentTarget, event.currentTarget.querySelector("button[type=submit]"));
   });
 
+  const changeIncome = async (button, action, done) => {
+    if (await save(button, action, done, (text) => { $("income-status").textContent = text; })) $("income-dialog").close();
+  };
   onSubmit("income-form", (form, button) => {
-    const income = parseAmount($("income").value);
-    if (validate([[$("income"), income === null ? AMOUNT_HELP : ""]])) save(button, () => store.setIncome(income), t("ההכנסה נשמרה."));
+    const name = $("income-name").value.trim(), amount = parseAmount($("income").value);
+    const kind = form.elements.kind.value, date = $("income-date").value;
+    if (!validate([[$("income-name"), name ? "" : t("צריך לתת שם להכנסה.")],
+      [$("income"), amount === null ? AMOUNT_HELP : amount === 0 ? t("הסכום צריך להיות גדול מ-0.") : ""],
+      [$("income-date"), kind !== "once" || (DATE.test(date) && date <= today()) ? "" : t("צריך לבחור את התאריך של היום או תאריך שעבר.")]])) return;
+    const income = { id: newIncomeId, name, category: $("income-category").value, amount, kind, date };
+    changeIncome(button, () => store.saveIncome(income), editingIncome ? t("ההכנסה עודכנה.") : t("ההכנסה נוספה."));
   });
+  $("add-income").addEventListener("click", () => openIncome(null));
+  $("income-form").addEventListener("change", (event) => {
+    if (event.target.name === "kind") $("income-date-field").hidden = event.target.value !== "once";
+  });
+  $("income-cancel").addEventListener("click", () => $("income-dialog").close());
+  $("income-remove").addEventListener("click", (event) =>
+    changeIncome(event.currentTarget, () => store.removeIncome(editingIncome), t("ההכנסה הוסרה.")));
 
   onSubmit("expense-form", (form, button) => {
     const name = $("expense-name").value.trim(), amount = parseAmount($("expense-amount").value);
@@ -694,7 +747,7 @@ function setUpForms() {
     // With several goals, the same money could be written down twice: ask when this month would pass what is free.
     if (goals.length > 1 && date.startsWith(today().slice(0, 7))) {
       const saved = totalContributed(thisMonth(goals.flatMap((g) => g.contributions)));
-      const free = monthlySummary(state.income, state.expenses).balance - giftsThisMonth();
+      const free = monthlySummary(state.income, state.expenses).balance + earnedInMonth(state.incomes, today()) - giftsThisMonth();
       if (saved + amount > free && !await confirmChange(t("להוסיף את החיסכון?"), t("כן, להוסיף"),
         [t("עם הסכום הזה, החיסכון שנרשם החודש גבוה מהכסף הפנוי. כדאי לוודא שזה לא כסף שכבר נרשם ביעד אחר.")])) return;
     }
@@ -719,7 +772,7 @@ function setUpForms() {
     location.hash = view;
   };
   $("qa-expense").addEventListener("click", () => openExpense(null));
-  $("qa-income").addEventListener("click", () => go("budget", () => $("income").focus()));
+  $("qa-income").addEventListener("click", () => openIncome(null));
   $("qa-saving").addEventListener("click", () => (state.goal ? openSaving()
     : (state.extraGoals ?? []).some((g) => !g.archived) ? go("goal", () => $("goals-section").scrollIntoView()) : go("goal", toGoalForm)));
   $("qa-goal").addEventListener("click", () => go("goal", toGoalForm));

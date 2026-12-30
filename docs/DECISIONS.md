@@ -109,6 +109,8 @@ It shows the numbers, says the decision is the user's, and saves nothing.
 
 Added (Proposed): the celebration also plays a short sound (soft fireworks, drums, applause, coins, a little trumpet), made in the browser. The celebrations setting turns it off too. The words are now warmer and ask about the next goal.
 
+Changed 30 Dec 2026: every goal card shows its own light. `off` is amber and says "נדרשת התאמה": the free money, after the goals with higher priority, doesn't cover the monthly saving. Any goal that is reached gets the full celebration, once, when it happens.
+
 ## D12 — User accounts with Supabase (Replaced by D13 on 27 Dec 2026)
 Optional accounts so a user's data is kept across browsers and devices. Chosen by Rahaf: **Supabase Auth + Supabase Postgres**, called straight from the browser, so the site can stay on GitHub Pages with no Flask server to host. This replaces the Flask + PostgreSQL idea in `docs/V2-ACCOUNTS.md`.
 - **Sign-up:** username, email, password (8–72 characters). Username 3–30 letters (Hebrew or English), digits, `.`, `-`, `_`; unique, case-insensitive. **Login:** email + password. **Logout**, **password reset** by email link, and **persistent sessions** (supabase-js keeps the session in this browser and refreshes it).
@@ -140,7 +142,7 @@ Chosen by Rahaf after finding Nahla's Neon project: one database for the team, r
 
 ## D17 (Proposed): monthly donut on the home page
 
-The home page shows where the monthly income goes: expenses, saving for the goal (as in D16) and what stays free. When expenses and saving are higher than the income, the page calmly says how much more is needed, in soft amber and never red (supportive tone), and there is no negative part. Saving for the goal is named only when the income covers the expenses themselves. With a goal, the page shows the free money both before and after saving for it; a shortfall gets its own row and an amber arc (added 29 Dec 2026). It replaces the thin split bar. Colours were checked for colour blindness.
+The home page chart splits the monthly income between expenses and what stays free, always adding up to 100% (changed 30 Dec 2026: saving used to be a third slice, which could push the total past 100%). The monthly saving the goal needs and the amount missing for it are listed under the chart. When expenses alone are higher than the income, the chart is all expenses, an amber arc marks the uncovered part and the page calmly says how much, in soft amber and never red. With a goal, the page also shows the free money before and after saving for it. Colours were checked for colour blindness.
 
 ## D18 (Proposed): progress meter on the goal screen
 
@@ -203,3 +205,20 @@ Updated 30 Dec 2026: typed questions also cover where most money goes, spending 
 ## D26 (Proposed): saving challenges and badges
 
 Weekly (7 days) and monthly (30 days) challenges: save an amount, keep one-time flexible expenses under an amount, keep the number of flexible purchases down, seven days of logging in a row (within two weeks; a day without spending can be checked in, so nobody buys to keep a streak), and a personal one. Progress is computed from the recorded savings and dated expenses, so monthly fixed expenses do not count. A saving challenge can't ask more than the period's share of the free money. Challenges never change the budget or the expenses. Badges follow the saved completion day (013_challenges.sql, run before deploying).
+
+## D27 (Proposed): password reset by email
+
+The code is built and stays off until the team approves an email service.
+- A random link, kept only as a hash, works once for 30 minutes; a newer one replaces it. The token is after `#`, so it isn't logged.
+- The answer is the same whether or not the account exists. At most 3 requests per email and network, 5 per email and 10 per network in 15 minutes.
+- A reset logs out every browser.
+- Email goes over HTTPS (Brevo or Resend), because Railway blocks SMTP below its Pro plan.
+- To turn it on, in the host's settings only: `MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM`, `PUBLIC_URL`. Then name the service on the privacy page.
+- Run `014_password_resets.sql` before deploying: changing a password also removes pending links.
+
+## D28 (Proposed): several sources of income
+
+Each income has a name, a category (salary, scholarship, family, other), an amount and a kind: fixed or one-time.
+- The monthly income is the sum of the fixed ones. Goals and plans use it only, so a single payment never looks like a monthly habit.
+- A one-time income has a date and counts in that month: home, budget, reports and the assistant.
+- An income saved before this becomes one fixed source, so nothing is lost. Run `015_income_sources.sql` before deploying.

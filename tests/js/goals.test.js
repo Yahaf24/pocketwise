@@ -60,3 +60,10 @@ test("guest mode: the old goal stays as it was, and archiving keeps its savings"
   const archived = (await store.listGoals()).goals.find((g) => g.id === "m");
   assert.deepEqual([archived.name, archived.archived, archived.contributions.map((c) => c.amount)], ["Laptop", true, [5]]);
 });
+
+test("each goal's light: reached, needs a change, or on track", async () => {
+  const { goalState, goalsPlan: plan } = await import("../../frontend/js/goals-data.js");
+  const goal = (id, saved) => ({ id, name: id, target: 600000, saved, deadline: "2027-06-01", archived: false, contributions: [] });
+  const lights = plan([goal("main", 600000), goal("a", 0), goal("b", 0)], 150000, [], "2026-12-30").rows.map(goalState);
+  assert.deepEqual(lights, ["celebrate", "on_track", "off"]);
+});

@@ -1,6 +1,7 @@
 // The reports screen (D21): a period, what was spent and saved in it, by category, and a searchable list.
 
 import { t, locale } from "./i18n.js";
+import { earnedInMonth } from "./storage.js";
 import { formatMoney, parseAmount } from "./engine.js";
 import { CATEGORIES, categoryName, categoryTile } from "./category-chart.js";
 import { byCategory, categoryChanges, change, compareCategories, filterItems, inRange, insights, mergeHistory, monthHistory,
@@ -188,8 +189,8 @@ export function setUpReports(getState, today, saveMonth) {
     const chosen = $("report-category").value;
     $("report-category").replaceChildren(new Option(t("כל הקטגוריות"), ""), ...CATEGORIES.map(([id, label]) => new Option(label, id)));
     $("report-category").value = chosen;
-    const { income, expenses, gifts: oneTime, contributions, plan, history = [] } = getState();
-    const all = monthHistory(history, oneTime, today(), 120), months = all.slice(0, 12);
+    const { income, expenses, gifts: oneTime, contributions, plan, history = [], incomes = [] } = getState();
+    const all = monthHistory(history, oneTime, today(), 120, incomes), months = all.slice(0, 12);
     const thisMonth = today().slice(0, 7);
     renderHistory(months, thisMonth, correct);
     monthOptions($("report-chosen-month"), months.length ? months : [{ month: thisMonth, ...periodRange("month", today()) }], thisMonth);
@@ -219,7 +220,7 @@ export function setUpReports(getState, today, saveMonth) {
     $("report-totals").replaceChildren(...pairs([[t("הוצאות בתקופה"), money(total(items))], [t("חיסכון שנרשם בתקופה"), money(total(saved))]]));
     const before = previousRange(kind === "custom" ? "days" : kind, range);
     const previous = isMonth ? all.find((m) => m.from === before.from) : null;
-    const monthIncome = record ? record.income : income;
+    const monthIncome = record ? record.income : income + earnedInMonth(incomes, today());
     $("report-compare").replaceChildren(
       comparison(t("הוצאות חד-פעמיות"), once, inRange(oneTime, before)),
       comparison(t("חיסכון"), saved, inRange(contributions, before)),

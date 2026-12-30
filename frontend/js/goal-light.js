@@ -2,7 +2,7 @@
 // the moment the savings goal is reached.
 //   "on_track"  -> steady green, "בדרך ליעד"
 //   "celebrate" -> flashing green, "הגעת ליעד! 🎉", plus party lights, fireworks, confetti, emoji and money rain
-//   "off"       -> neutral grey (never red: no financial shaming, CLAUDE.md rule 9)
+//   "off"       -> amber, "נדרשת התאמה" (never red: no financial shaming, CLAUDE.md rule 9)
 // Display only: it never computes or changes amounts.
 
 import { celebrationSound } from "./celebration-sound.js";
@@ -12,13 +12,25 @@ import { partyLights } from "./party-lights.js";
 import { celebrationMotionAllowed } from "./motion-settings.js";
 
 export const GOAL_LIGHT_LABELS = {
-  off: t("בואו נבדוק יחד את האפשרויות"),
+  off: t("נדרשת התאמה"),
   on_track: t("בדרך ליעד"),
   celebrate: t("הגעת ליעד! 🎉"),
 };
 const CELEBRATION_MS = 5500;
 const BANNER_MS = 8000;
 const lastLight = new WeakMap();
+
+/** The status badge of one goal card. It only shows the state; the celebration is started elsewhere. */
+export function lightBadge(light) {
+  const badge = document.createElement("div"), dot = document.createElement("span"), label = document.createElement("span");
+  badge.className = `pw-goal-light pw-goal-light--${light}`;
+  dot.className = "pw-goal-light__dot";
+  dot.setAttribute("aria-hidden", "true");
+  label.className = "pw-goal-light__label";
+  label.textContent = GOAL_LIGHT_LABELS[light];
+  badge.append(dot, label);
+  return badge;
+}
 
 /**
  * Celebrate only on the change to "celebrate", not on every page load while the goal stays reached
