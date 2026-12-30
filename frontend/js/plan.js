@@ -4,7 +4,7 @@
 
 import { lang, locale, t } from "./i18n.js";
 import { getSession } from "./auth.js";
-import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, goalLight, monthlySummary,
+import { ALREADY_ACHIEVED, FEASIBLE, NEEDS_UPDATED_INFO, addMonths, assess, fingerprint, formatMoney, monthlySummary,
   parseAmount, planMonthsLeft, planNeedsReview, reduceExpenses, shouldShowSuggestion, totalContributed } from "./engine.js";
 import { BUILT_IN, CATEGORIES, applyCategorySettings, categoryName, categoryRows, categoryTile, renderCategoryChart, sentence }
   from "./category-chart.js";
@@ -12,7 +12,7 @@ import { setUpChallenges } from "./challenges.js";
 import { setUpGift } from "./gift.js";
 import { goalMeter, meterFacts } from "./goal-meter.js";
 import { cheer, setUpGoals } from "./goals.js";
-import { MAIN, allGoals, goalsPlan, otherSaving } from "./goals-data.js";
+import { MAIN, allGoals, goalState, goalsPlan, otherSaving } from "./goals-data.js";
 import { renderGoalLight } from "./goal-light.js";
 import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { setUpReports } from "./reports.js";
@@ -263,7 +263,9 @@ function render() {
   const review = Boolean(plan) && planNeedsReview(plan, a, current, today());
   // A plan on schedule is what counts, even when a new assessment from today would ask for more (D6).
   const onPlan = Boolean(plan) && !review && a.status !== ALREADY_ACHIEVED;
-  const light = onPlan ? goalLight(FEASIBLE) : goalLight(a.status);
+  // With several goals the main one gets what the goals above it leave, the same as on its card.
+  const light = goalState(goalsPlan(allGoals(state), income, expenses, today(), onPlan ? plan.monthly : null)
+    .rows.find((row) => row.goal.id === MAIN));
   renderGoalLight($("goal-light"), light);
   renderGoalLight($("home-light"), light, { previousLight: light }); // the same light, without celebrating twice
   $("home-goal").replaceChildren(...goalProgress(a, goal), ...(onPlan ? [planLine(plan, goal)]

@@ -929,4 +929,5 @@ export const EN = {
   "ההכנסה עודכנה.": "Income updated.",
   "ההכנסה נוספה.": "Income added.",
   "ההכנסה הוסרה.": "Income removed.",
+  "נדרשת התאמה": "Needs adjusting",
 };

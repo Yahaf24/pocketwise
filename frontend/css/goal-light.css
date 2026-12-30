@@ -42,6 +42,10 @@
   flex: 0 0 auto;
 }
 
+/* amber: the plan needs a change */
+.pw-goal-light--off { border-color: var(--amber); background: var(--amber-soft); color: var(--amber-ink); }
+.pw-goal-light--off .pw-goal-light__dot { background: var(--amber); }
+
 /* steady green: on track */
 .pw-goal-light--on_track { border-color: var(--pw-green); background: var(--pw-light-bg); }
 .pw-goal-light--on_track .pw-goal-light__dot {
