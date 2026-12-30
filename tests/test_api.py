@@ -36,7 +36,7 @@ def db_url():
     url = server.get_uri()
     with psycopg.connect(url) as conn:
         conn.execute("drop schema public cascade; create schema public")
-    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql", "012_wishlist.sql", "013_challenges.sql", "014_password_resets.sql", "015_income_sources.sql"]
+    assert migrate(url) == ["001_accounts.sql", "002_contributions.sql", "003_plans.sql", "005_categories.sql", "006_gifts.sql", "007_more_categories.sql", "008_one_time_expenses.sql", "009_category_settings.sql", "010_monthly_history.sql", "011_multiple_goals.sql", "012_wishlist.sql", "013_challenges.sql", "014_password_resets.sql", "015_income_sources.sql", "016_expense_due_day.sql"]
     assert migrate(url) == [], "running the migration again must change nothing"
     yield url
     server.cleanup()
@@ -862,3 +862,21 @@ def test_the_monthly_income_is_the_sum_of_the_fixed_sources(rahaf, new_browser):
     assert rahaf.delete(f"/api/incomes/{SALARY}", json={}).status_code == 200
     assert rahaf.get("/api/income").json == {"income": 0}
     assert new_browser().get("/api/incomes").status_code == 401
+
+
+# ---------- the payment day of a bill (D30) ----------
+def test_a_payment_day_is_kept_and_checked(rahaf):
+    bill = {"name": "net", "amount": 9900, "kind": "essential", "category": "utilities", "dueDay": 10}
+    created = rahaf.post("/api/expenses", json=bill).json["expense"]
+    assert created["dueDay"] == 10
+    assert rahaf.get("/api/expenses").json["expenses"][0]["dueDay"] == 10
+    without = {k: v for k, v in bill.items() if k != "dueDay"}
+    assert "dueDay" not in rahaf.put(f"/api/expenses/{created['id']}", json=without).json["expense"]
+    assert rahaf.post("/api/expenses", json={**bill, "dueDay": 32}).status_code == 400
+
+
+def test_a_guest_budget_brings_its_payment_days(rahaf):
+    expense = {"name": "net", "amount": 9900, "kind": "essential", "category": "utilities", "dueDay": 3}
+    body = {"income": 0, "expenses": [expense], "goal": None, "contributions": [], "plan": None, "rejections": []}
+    assert rahaf.post("/api/import", json=body).status_code == 201
+    assert rahaf.get("/api/expenses").json["expenses"][0]["dueDay"] == 3

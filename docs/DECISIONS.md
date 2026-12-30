@@ -228,3 +228,10 @@ Each income has a name, a category (salary, scholarship, family, other), an amou
 A screen that compares now with a possible change: income up or down, less of a flexible expense, a planned purchase.
 - It only calculates. Nothing is saved, and essential expenses are never offered for cutting.
 - The chosen goal gets what is free each month after the goals above it. A purchase is added to what is still to be saved.
+
+## D30 (Proposed): smart alerts on the home screen
+
+Alerts from the user's own data: the month above the income, a category near or over its budget, a bill due within 3 days, the highest goal milestone (25/50/75/100%), and a week with no dated expense.
+- Inside the app only: nothing is sent, so the V1 rule of no push notifications holds.
+- "Got it" closes an alert in this browser until it says something new.
+- A monthly expense may have a payment day (1 to 31). Run `016_expense_due_day.sql` before deploying.

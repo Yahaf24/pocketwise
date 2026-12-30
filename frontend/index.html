@@ -73,17 +73,17 @@
         <button id="qa-saving" type="button"><span><svg class="icon" aria-hidden="true"><use href="img/icons.svg#goal"/></svg></span>הוספת חיסכון</button>
         <button id="qa-goal" type="button"><span><svg class="icon" aria-hidden="true"><use href="img/icons.svg#edit"/></svg></span><b id="qa-goal-text">עריכת היעד</b></button>
       </div>
+      <section id="home-alerts" class="card" aria-labelledby="alerts-title" hidden>
+        <h2 id="alerts-title">התראות</h2>
+        <div id="home-alerts-list" class="stack-small"></div>
+        <p class="muted">ההתראות מופיעות כאן, בתוך האפליקציה. לא נשלחות הודעות.</p>
+        <a class="button secondary" href="#budget">לכל התקציב</a>
+      </section>
       <section class="card" aria-labelledby="donut-title">
         <h2 id="donut-title">סקירה חודשית</h2>
         <div id="month-donut" class="stack-small"></div>
       </section>
-      <section id="home-alerts" class="card" aria-labelledby="alerts-title" hidden>
-        <h2 id="alerts-title">התראות תקציב</h2>
-        <div id="home-alerts-list" class="stack-small"></div>
-        <p class="muted">רוצים להסתכל על זה יחד?</p>
-        <a class="button secondary" href="#budget">לכל התקציב</a>
-      </section>
-      <section id="home-gift" class="card" hidden></section>
+            <section id="home-gift" class="card" hidden></section>
       <section class="card" aria-labelledby="sim-card-title">
         <h2 id="sim-card-title">מה אם?</h2>
         <p class="muted">בדקו איך שינוי בהכנסה, בהוצאות או רכישה ישפיעו על היעד.</p>
@@ -624,6 +624,10 @@
     <label id="expense-date-field" for="expense-date" hidden>תאריך
       <input id="expense-date" type="date">
       <span id="expense-date-error" class="field-error"></span>
+    </label>
+    <label id="expense-due-field" for="expense-due">יום בחודש לתשלום (לא חובה, לתזכורת)
+      <input id="expense-due" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="2" aria-describedby="expense-due-error">
+      <span id="expense-due-error" class="field-error"></span>
     </label>
     <fieldset>
       <legend>קטגוריה</legend>
