@@ -1,7 +1,8 @@
 // PocketWise Assistant (D25). Run: node --test "tests/js/*.test.js"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { overview, savingIdeas, savingPlan, struggles, topicOf, weekly, wishAdvice } from "../../frontend/js/assistant-data.js";
+import { categoryIn, categorySpending, goalDates, overview, priceIn, purchaseAdvice, savingIdeas, savingPlan, struggles,
+  topicOf, topSpending, weekly, wishAdvice } from "../../frontend/js/assistant-data.js";
 
 const today = "2026-12-30", deadline = "2027-10-30"; // ten whole months
 const state = {
@@ -40,4 +41,32 @@ test("the week and the wishlist, changing nothing", () => {
 test("a typed question finds its topic in the three languages", () => {
   assert.deepEqual(["למה קשה לי?", "ابنِ لي خطة", "Where can I save?", "מה המצב שלי", "tell me a joke"].map(topicOf),
     ["struggles", "plan", "ideas", "overview", null]);
+});
+
+test("where the money goes, one category, and when a goal is reached", () => {
+  assert.deepEqual(topSpending(state, today).map((c) => c.id), ["rent", "fun", "clothes"]);
+  assert.deepEqual(categorySpending(state, "fun", today), { id: "fun", amount: 120000, planned: 100000 });
+  const [goal] = goalDates(state, today); // ₪300 a month of the ₪500 it needs
+  assert.deepEqual([goal.type, goal.monthly, goal.late], ["date", 30000, deadline]);
+  assert.equal(goalDates({ ...state, goal: { ...state.goal, initialSaved: 500000 } }, today)[0].type, "done");
+});
+
+test("a price in a question is checked like the purchase tool does", () => {
+  assert.equal(priceIn("iPhone 15 for 3,000?"), 300000);
+  assert.equal(priceIn("\u0647\u0627\u062A\u0641 \u0628\u0640 \u0662\u0660\u0660\u0660"), 200000);
+  assert.equal(priceIn("what should I buy?"), null);
+  const budget = { income: state.income, expenses: state.expenses, goal: { target: 500000, saved: 0, deadline }, plan: null };
+  assert.equal(purchaseAdvice(200000, state, budget, today).colour, "red");
+});
+
+test("the questions it did not understand before", () => {
+  assert.deepEqual(["על מה אני מוציא הכי הרבה?", "מתי אגיע ליעד?", "כמה אני מוציא על אוכל?", "אני יכול לקנות טלפון ב-2000?"].map(topicOf),
+    ["top", "when", "category", "buy"]);
+  assert.deepEqual(["على ماذا أصرف أكثر؟", "متى أصل إلى الهدف؟", "كم أصرف على الأكل؟", "هل أستطيع شراء هاتف بـ 2000؟"].map(topicOf),
+    ["top", "when", "category", "buy"]);
+  assert.deepEqual(["What do I spend the most on?", "When will I reach my goal?", "How much do I spend on food?", "Can I buy a phone for 2000?"].map(topicOf),
+    ["top", "when", "category", "buy"]);
+  assert.deepEqual(["כיצד לחסוך יותר?", "كيف أوفر أكثر؟", "מה מרשימת המשאלות כדאי לקנות?", "כמה אוכל להוציא?"].map(topicOf),
+    ["ideas", "ideas", "wishes", "overview"]);
+  assert.equal(categoryIn("כמה אוכל לחסוך?"), null);
 });
