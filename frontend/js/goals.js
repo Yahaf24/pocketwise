@@ -6,7 +6,8 @@ import { locale, t } from "./i18n.js";
 import { NEEDS_UPDATED_INFO, formatMoney, parseAmount } from "./engine.js";
 import { BUILT_IN } from "./category-chart.js";
 import { moneyRain } from "./money-rain.js";
-import { DEFAULT_STYLE, MAIN, allGoals, completedOn, goalsPlan, passedMilestone, percentOf } from "./goals-data.js";
+import { celebrate, lightBadge } from "./goal-light.js";
+import { goalState, DEFAULT_STYLE, MAIN, allGoals, completedOn, goalsPlan, passedMilestone, percentOf } from "./goals-data.js";
 import { spentFromFree } from "./wishlist-data.js";
 import { earnedInMonth } from "./storage.js";
 
@@ -75,8 +76,8 @@ const CHEERS = {
 export function cheer(goalBefore, savedAfter) {
   const milestone = passedMilestone(percentOf(goalBefore.saved, goalBefore.target), percentOf(savedAfter, goalBefore.target));
   if (!milestone) return null;
-  // The goal light already celebrates the main goal when it is reached.
-  if (!(goalBefore.id === MAIN && milestone === 100)) moneyRain({ pieces: milestone === 100 ? 60 : 20 });
+  // A reached goal gets the full celebration instead: from the goal light, or from the list of goals.
+  if (milestone !== 100) moneyRain({ pieces: 20 });
   return CHEERS[milestone](goalBefore.name);
 }
 
@@ -86,6 +87,7 @@ export function cheer(goalBefore, savedAfter) {
  */
 export function setUpGoals({ getState, today, store, save, confirmChange, openSaving, editMain }) {
   let editing = null; // the goal open in the window
+  const reached = new Map(); // goal id -> was it reached when last drawn, during this visit
 
   const current = () => {
     const state = getState(), goals = allGoals(state);
@@ -186,7 +188,8 @@ export function setUpGoals({ getState, today, store, save, confirmChange, openSa
   function card(row, index, rows) {
     const { goal, percent } = row;
     const node = el("li", "card goal-card", head(goal, percent), progress(goal, percent),
-      el("p", "muted", t("עדיפות {n}", { n: index + 1 }), " · ", t("עד {date}", { date: showDate(goal.deadline) })));
+      el("p", "muted", t("עדיפות {n}", { n: index + 1 }), " · ", t("עד {date}", { date: showDate(goal.deadline) })),
+      lightBadge(goalState(row)));
     node.style.borderTopColor = goal.colour;
     if (percent === 100) node.append(el("p", "", t("הושלם. כל הכבוד! 🎉")));
     else if (row.status === NEEDS_UPDATED_INFO)
@@ -221,6 +224,10 @@ export function setUpGoals({ getState, today, store, save, confirmChange, openSa
       ...(once ? [el("p", "muted", free >= 0
         ? t("החודש יש גם הוצאות חד-פעמיות של {once}, ולכן לפני חיסכון פנוי החודש {free}.", { once: formatMoney(once), free: formatMoney(free) })
         : t("החודש, עם ההוצאות החד-פעמיות, ההוצאות גבוהות מההכנסה ב-{amount}.", { amount: formatMoney(-free) }))] : []));
+    // Celebrate the moment another goal is reached, not on every visit. The main goal's light does its own.
+    const newly = rows.filter(({ goal }) => goal.id !== MAIN && reached.get(goal.id) === false && goal.saved >= goal.target);
+    for (const { goal } of rows) reached.set(goal.id, goal.saved >= goal.target);
+    if (newly.length) celebrate();
     // Drawn again after every save, so what was open stays open.
     const open = new Set([...$("goals-list").querySelectorAll("li[data-id] details[open]")].map((d) => d.closest("li[data-id]").dataset.id));
     $("goals-list").replaceChildren(...rows.map((row, i) => {
