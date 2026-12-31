@@ -111,6 +111,8 @@ Added (Proposed): the celebration also plays a short sound (soft fireworks, drum
 
 Changed 30 Dec 2026: every goal card shows its own light. `off` is amber and says "נדרשת התאמה": the free money, after the goals with higher priority, doesn't cover the monthly saving. Any goal that is reached gets the full celebration, once, when it happens.
 
+Changed 31 Dec 2026: animations and sounds are two settings, each on its own. `pocketwise.celebrations` = "off" stops the moving effects only; `pocketwise.sounds` holds "on" or "off". Whoever had turned the old single setting off still hears nothing. Both are saved in the browser (not in the account), so they stay after a refresh and after signing in again there.
+
 ## D12 — User accounts with Supabase (Replaced by D13 on 27 Dec 2026)
 Optional accounts so a user's data is kept across browsers and devices. Chosen by Rahaf: **Supabase Auth + Supabase Postgres**, called straight from the browser, so the site can stay on GitHub Pages with no Flask server to host. This replaces the Flask + PostgreSQL idea in `docs/V2-ACCOUNTS.md`.
 - **Sign-up:** username, email, password (8–72 characters). Username 3–30 letters (Hebrew or English), digits, `.`, `-`, `_`; unique, case-insensitive. **Login:** email + password. **Logout**, **password reset** by email link, and **persistent sessions** (supabase-js keeps the session in this browser and refreshes it).

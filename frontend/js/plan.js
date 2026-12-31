@@ -17,7 +17,7 @@ import { renderGoalLight } from "./goal-light.js";
 import { monthSplit, renderMonthDonut } from "./month-donut.js";
 import { setUpReports } from "./reports.js";
 import { monthSpending } from "./reports-data.js";
-import { celebrationsEnabled, setCelebrationsEnabled } from "./motion-settings.js";
+import { celebrationsEnabled, setCelebrationsEnabled, soundsEnabled, setSoundsEnabled } from "./motion-settings.js";
 import { advise } from "./purchase.js";
 import { setUpWishlist } from "./wishlist.js";
 import { setUpAssistant } from "./assistant.js";
@@ -832,10 +832,13 @@ function setUpSettings(user) {
   if (user) $("greeting").textContent = t("שלום, {name}", { name: user.username });
   $("guest-links").hidden = Boolean(user);
   $("member-links").hidden = !user;
-  $("celebrations").checked = celebrationsEnabled();
-  $("celebrations").addEventListener("change", (event) => {
-    if (!setCelebrationsEnabled(event.currentTarget.checked)) say(t("הבחירה תקפה רק עד סגירת הדף."));
-  });
+  for (const [id, enabled, choose] of [["celebrations", celebrationsEnabled, setCelebrationsEnabled],
+    ["celebration-sounds", soundsEnabled, setSoundsEnabled]]) {
+    $(id).checked = enabled();
+    $(id).addEventListener("change", (event) => {
+      if (!choose(event.currentTarget.checked)) say(t("לא הצלחנו לשמור את הבחירה בדפדפן הזה."));
+    });
+  }
 }
 
 /** An invented student budget (profile "dana" in tests/vectors.json), offered only when nothing is saved yet. */
