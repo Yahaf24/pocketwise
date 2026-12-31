@@ -168,7 +168,6 @@ def change_password():
             conn.execute("update users set password_hash = %s where id = %s",
                          (generate_password_hash(new_password), user["id"]))
             conn.execute("delete from sessions where user_id = %s", (user["id"],))
-            conn.execute("delete from password_resets where user_id = %s", (user["id"],))  # an old link must not undo this
             return _start_session(conn, user)
     # Outside the block, so the failed attempt is saved.
     raise ApiError(403, "wrong_password")

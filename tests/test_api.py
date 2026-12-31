@@ -13,7 +13,7 @@ import pytest
 
 pgserver = pytest.importorskip("pgserver", reason="run: pip install -r requirements-dev.txt")
 
-from app import create_app, reset  # noqa: E402
+from app import create_app  # noqa: E402
 from app.migrate import MIGRATIONS, migrate  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -784,58 +784,6 @@ def test_a_challenge_keeps_its_completion_and_belongs_to_its_owner(rahaf, new_br
     assert rahaf.put(url, json={**body, "target": 0}).status_code == 400
     assert rahaf.delete(url, json={}).status_code == 200
     assert rahaf.get("/api/challenges").json == {"challenges": []}
-
-
-# ---------- forgot my password (D27): no email is really sent, the test collects it ----------
-@pytest.fixture
-def mailbox(app):
-    sent = []
-    app.config.update(SEND_MAIL=lambda to, subject, text: sent.append((to, text)), PUBLIC_URL="https://site.test",
-                      RUN_LATER=lambda a, *args: reset._send_link(a, *args))
-    return sent
-
-
-def _token(mail):
-    return re.search(r"reset-password\.html#token=(\S+)", mail[1]).group(1)
-
-
-def test_reset_is_off_until_email_is_set_up(browser):
-    assert browser.get("/api/password-reset").json == {"available": False}
-    assert browser.post("/api/password-reset", json={"email": RAHAF["email"]}).status_code == 503
-
-
-def test_a_reset_link_works_once_and_logs_everyone_out(rahaf, new_browser, mailbox, sql):
-    other = new_browser()
-    assert other.post("/api/password-reset", json={"email": RAHAF["email"].upper(), "lang": "en"}).json == {"ok": True}
-    token = _token(mailbox[0])
-    assert sql("select count(*) from password_resets where token_hash = %s", token).fetchone() == (0,)  # only its hash
-    body = {"token": token, "newPassword": "a-brand-new-one"}
-    assert other.post("/api/password-reset/confirm", json={**body, "newPassword": "short"}).status_code == 400
-    assert other.post("/api/password-reset/confirm", json=body).json == {"ok": True}
-    assert other.post("/api/password-reset/confirm", json=body).json == {"error": "reset_invalid"}
-    assert rahaf.get("/api/me").json == {"user": None}
-    assert other.post("/api/login", json={"email": RAHAF["email"], "password": "a-brand-new-one"}).status_code == 200
-
-
-def test_unknown_emails_get_the_same_answer_and_no_mail(browser, mailbox):
-    assert browser.post("/api/password-reset", json={"email": "nobody@example.com"}).json == {"ok": True}
-    assert mailbox == []
-
-
-def test_an_old_or_expired_link_fails(rahaf, mailbox, sql):
-    rahaf.post("/api/password-reset", json={"email": RAHAF["email"]})
-    rahaf.post("/api/password-reset", json={"email": RAHAF["email"]})
-    first, second = (_token(m) for m in mailbox)
-    body = {"newPassword": "a-brand-new-one"}
-    assert rahaf.post("/api/password-reset/confirm", json={**body, "token": first}).status_code == 400
-    sql("update password_resets set expires_at = now() - interval '1 second'")
-    assert rahaf.post("/api/password-reset/confirm", json={**body, "token": second}).status_code == 400
-
-
-def test_asking_too_often_is_limited(browser, mailbox):
-    for _ in range(3):
-        assert browser.post("/api/password-reset", json={"email": "nobody@example.com"}).status_code == 200
-    assert browser.post("/api/password-reset", json={"email": "nobody@example.com"}).status_code == 429
 
 
 # ---------- sources of income (D28) ----------

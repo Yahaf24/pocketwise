@@ -51,23 +51,6 @@ export function createAuth(api) {
 
     signOut: () => send("POST", "logout"),
 
-    /** Can this site email a reset link? False also when it can't be asked. */
-    async canResetPassword() {
-      const { status, data } = await api("GET", "password-reset");
-      return status === 200 && data?.available === true;
-    },
-
-    /** Success says nothing about whether the account exists. */
-    async requestPasswordReset(email) {
-      const bad = checkEmail(email);
-      return bad ? fail(bad) : send("POST", "password-reset", { email: email.trim(), lang });
-    },
-
-    async resetPassword({ token, newPassword }) {
-      const bad = checkPassword(newPassword);
-      return bad ? fail(bad) : send("POST", "password-reset/confirm", { token, newPassword });
-    },
-
     /** Needs the current password. Other browsers are logged out; this one stays logged in. */
     async changePassword({ password, newPassword }) {
       const bad = (password ? "" : t("צריך למלא סיסמה.")) || checkPassword(newPassword);
