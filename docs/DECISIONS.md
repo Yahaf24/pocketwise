@@ -212,15 +212,9 @@ Updated 31 Dec 2026: a round button in the corner of every screen of the app ope
 
 Weekly (7 days) and monthly (30 days) challenges: save an amount, keep one-time flexible expenses under an amount, keep the number of flexible purchases down, seven days of logging in a row (within two weeks; a day without spending can be checked in, so nobody buys to keep a streak), and a personal one. Progress is computed from the recorded savings and dated expenses, so monthly fixed expenses do not count. A saving challenge can't ask more than the period's share of the free money. Challenges never change the budget or the expenses. Badges follow the saved completion day (013_challenges.sql, run before deploying).
 
-## D27 (Proposed): password reset by email
+## D27: password reset by email (removed)
 
-The code is built and stays off until the team approves an email service.
-- A random link, kept only as a hash, works once for 30 minutes; a newer one replaces it. The token is after `#`, so it isn't logged.
-- The answer is the same whether or not the account exists. At most 3 requests per email and network, 5 per email and 10 per network in 15 minutes.
-- A reset logs out every browser.
-- Email goes over HTTPS (Brevo or Resend), because Railway blocks SMTP below its Pro plan.
-- To turn it on, in the host's settings only: `MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM`, `PUBLIC_URL`. Then name the service on the privacy page.
-- Run `014_password_resets.sql` before deploying: changing a password also removes pending links.
+Built, never turned on, and removed on 31 Dec 2026: the team decided PocketWise will have no password reset. A logged-in user can still change the password. `014_password_resets.sql` stays, so the migration history matches the database; its table is unused.
 
 ## D28 (Proposed): several sources of income
 
