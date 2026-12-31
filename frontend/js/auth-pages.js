@@ -87,56 +87,6 @@ export async function initLogin(injected) {
   });
 }
 
-export async function initForgot(injected) {
-  const form = $("forgot-form");
-  const session = await authOrGuest(form, injected);
-  if (!session) { form.hidden = true; return; }
-  const { auth } = session;
-  if (!await auth.canResetPassword()) {
-    form.hidden = true;
-    say(friendlyAuthError("reset_unavailable"), "error");
-    return;
-  }
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const { email } = form.elements;
-    if (!validate([[email, checkEmail(email.value)]])) return;
-    busy(form, async () => {
-      const r = await auth.requestPasswordReset(email.value);
-      if (!r.ok) return say(r.message, "error");
-      form.hidden = true;
-      say(t("אם יש חשבון עם הכתובת הזו, שלחנו אליה קישור לאיפוס. הוא פועל 30 דקות. כדאי לבדוק גם בתיקיית הספאם."));
-    });
-  });
-}
-
-/** The token arrives after "#" in the emailed link. It is taken out of the address bar right away. */
-export async function initReset(injected, address = globalThis.location, history = globalThis.history) {
-  const form = $("reset-form");
-  const token = new URLSearchParams(address.hash.slice(1)).get("token");
-  if (token) history.replaceState(null, "", address.pathname);
-  const session = await authOrGuest(form, injected);
-  if (!session) return;
-  const { auth } = session;
-  if (!token) {
-    form.hidden = true;
-    say(friendlyAuthError("reset_invalid"), "error");
-    return;
-  }
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const { newPassword, newPassword2 } = form.elements;
-    if (!validate([[newPassword, checkPassword(newPassword.value)],
-      [newPassword2, checkPasswordsMatch(newPassword.value, newPassword2.value)]])) return;
-    busy(form, async () => {
-      const r = await auth.resetPassword({ token, newPassword: newPassword.value });
-      if (!r.ok) return say(r.message, "error");
-      form.hidden = true;
-      say(t("הסיסמה עודכנה. אפשר להתחבר עם הסיסמה החדשה."));
-    });
-  });
-}
-
 export async function initAccount(injected) {
   const session = await authOrGuest(null, injected);
   if (!session) return;

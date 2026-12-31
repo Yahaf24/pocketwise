@@ -47,11 +47,9 @@ def create_app(database_url: str | None = None, cookie_secure: bool = True, trus
     if trust_proxy if trust_proxy is not None else os.environ.get("TRUST_PROXY") == "1":
         app.wsgi_app = _real_address(ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1))
 
-    from . import accounts, budget, mail, reset
-    app.config["SEND_MAIL"], app.config["PUBLIC_URL"] = mail.settings_from_env()
+    from . import accounts, budget
     app.register_blueprint(accounts.bp)
     app.register_blueprint(budget.bp)
-    app.register_blueprint(reset.bp)
 
     @app.get("/")
     def home():

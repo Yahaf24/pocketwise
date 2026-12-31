@@ -41,7 +41,7 @@ frontend/demo/               standalone demo pages (serve with: python -m http.s
 Dockerfile                   how the host (Railway) installs and starts the server; built and started by GitHub's tests
 backend/app/                 Flask server: accounts.py (sign-up, login, sessions, change password, delete account),
                              budget.py (income, expenses, goal, savings, confirmed plan, rejections, copying a guest budget), migrate.py, __main__.py (run locally); tables in backend/migrations/
-frontend/auth/               account pages: signup, login, forgot-password (not available yet), account (Hebrew RTL)
+frontend/auth/               account pages: signup, login, account (Hebrew RTL)
 frontend/js/auth.js          talks to the server (createApi, createAuth, getSession: one request per page; auth null = no server, guest only);
                              auth-validation.js = form checks + Hebrew errors; auth-pages.js = page logic
 frontend/js/storage.js       guest store (localStorage) and account store (our server); same methods, integer agorot
