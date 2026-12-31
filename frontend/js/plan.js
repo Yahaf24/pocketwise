@@ -106,6 +106,7 @@ function icon(name) {
 function showView(moved) {
   const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   for (const view of VIEWS) $(`view-${view}`).hidden = view !== name;
+  $("chat-fab").toggleAttribute("hidden", name === "assistant"); // no need for a way in once there
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === `#${name}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

@@ -11,3 +11,18 @@
 #chat-form { display: flex; gap: 8px; }
 #chat-input { flex: 1; min-width: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The way to the assistant from every screen. On a phone it sits above the menu, and the page gets room under its
+   last line so that everything can be scrolled clear of it. */
+#chat-fab { position: fixed; inset-inline-end: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 19;
+            width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            background: var(--accent); color: #FFFFFF; box-shadow: 0 6px 18px rgba(20, 18, 60, 0.28); }
+#chat-fab[hidden] { display: none; }
+#chat-fab .icon { width: 26px; height: 26px; }
+#chat-fab:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+body.app main.plan { padding-bottom: 64px; }
+html { scroll-padding-bottom: 150px; }
+@media (min-width: 760px) {
+  #chat-fab { bottom: 24px; inset-inline-end: 24px; }
+  html { scroll-padding-bottom: 90px; }
+}

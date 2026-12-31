@@ -718,6 +718,7 @@ export const EN = {
   "להודיע לי כשהתקציב מאפשר": "Tell me when my budget allows it",
   "רשימת המשאלות: השם, המחיר, הקטגוריה, העדיפות ותמונה מוקטנת אם הוספתם.": "The wishlist: the name, price, category, priority and a small picture if you added one.",
   "מה המצב שלי החודש?": "How am I doing this month?",
+  "פתיחת העוזר PocketWise Assistant": "Open PocketWise Assistant",
   "על מה אני מוציא הכי הרבה?": "What do I spend the most on?",
   "מתי אגיע ליעד?": "When will I reach my goal?",
   "לכלי בדיקת הרכישה": "To the purchase check",
