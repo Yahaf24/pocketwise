@@ -350,7 +350,7 @@
         <button type="button" id="report-pdf" class="primary">הורדת PDF</button>
         <button type="button" id="report-excel" class="secondary">ייצוא ל-Excel</button>
       </div>
-      <p class="muted report-download">ל-PDF: בחלון שייפתח בחרו "שמירה כ-PDF". קובץ ה-Excel הוא בפורמט CSV.</p>
+      <p class="muted report-download">הקבצים יורדים ישירות למכשיר, עם הנתונים של התקופה שבחרתם. ב-PDF אי אפשר לסמן או לחפש טקסט.</p>
     </section>
     <div id="report-body" class="columns">
       <div>
@@ -458,12 +458,16 @@
       </section>
       <section class="card">
         <h2>חגיגה כשמגיעים ליעד</h2>
-        <label class="choice"><input id="celebrations" type="checkbox"> להציג אנימציות ולהשמיע צליל בחגיגה</label>
+        <label class="choice"><input id="celebrations" type="checkbox"> להציג אנימציות בחגיגה</label>
+        <label class="choice"><input id="celebration-sounds" type="checkbox"> להשמיע צלילים בחגיגה</label>
+        <p class="muted">ההעדפות נשמרות בדפדפן הזה.</p>
         <div class="links"><a href="demo/money-rain.html">הדגמה: גשם כסף</a><a href="demo/goal-light.html">הדגמה: אורות ומסיבה</a></div>
       </section>
     </div>
   </section>
 </main>
+
+<a id="chat-fab" href="#assistant" aria-label="פתיחת העוזר PocketWise Assistant" title="פתיחת העוזר PocketWise Assistant"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chat"/></svg></a>
 
 <dialog id="goals-dialog" aria-labelledby="goals-dialog-title">
   <form id="goals-form" novalidate>

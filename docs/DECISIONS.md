@@ -111,6 +111,8 @@ Added (Proposed): the celebration also plays a short sound (soft fireworks, drum
 
 Changed 30 Dec 2026: every goal card shows its own light. `off` is amber and says "נדרשת התאמה": the free money, after the goals with higher priority, doesn't cover the monthly saving. Any goal that is reached gets the full celebration, once, when it happens.
 
+Changed 31 Dec 2026: animations and sounds are two settings, each on its own. `pocketwise.celebrations` = "off" stops the moving effects only; `pocketwise.sounds` holds "on" or "off". Whoever had turned the old single setting off still hears nothing. Both are saved in the browser (not in the account), so they stay after a refresh and after signing in again there.
+
 ## D12 — User accounts with Supabase (Replaced by D13 on 27 Dec 2026)
 Optional accounts so a user's data is kept across browsers and devices. Chosen by Rahaf: **Supabase Auth + Supabase Postgres**, called straight from the browser, so the site can stay on GitHub Pages with no Flask server to host. This replaces the Flask + PostgreSQL idea in `docs/V2-ACCOUNTS.md`.
 - **Sign-up:** username, email, password (8–72 characters). Username 3–30 letters (Hebrew or English), digits, `.`, `-`, `_`; unique, case-insensitive. **Login:** email + password. **Logout**, **password reset** by email link, and **persistent sessions** (supabase-js keeps the session in this browser and refreshes it).
@@ -168,6 +170,8 @@ Updated 29 Dec 2026: the report can be saved as PDF through the browser's print 
 
 Updated 29 Dec 2026: month comparison, a six-month chart, changes by category and short insights. They use one-time expenses and savings only, the data that has dates. A month before the first record is "no data", not zero. Insights are fixed sentences filled from the numbers, in the calm tone of D19, with no advice about investing.
 
+Updated 31 Dec 2026: both files download directly. Excel is a real XLSX (numbers and dates as such, right to left in Hebrew and Arabic) and replaces the CSV. The PDF is drawn on a canvas, so the browser lays out right-to-left text, and holds its pages as pictures: its text can't be selected or searched. Both are built from the same tables, with the chosen period's data. No library.
+
 ## D22 (Proposed): monthly history of income and fixed expenses
 
 Built 29 Dec 2026. For each month the app keeps the monthly income and the fixed (monthly) expenses as they were. Any change updates the current month only; earlier months are never changed or removed, also when an expense is edited or deleted later. One-time expenses keep their own date and are not copied. A month with no change carries the record before it, and the reports say so. Nothing is filled in for months before the first record, which starts the first time the app is opened after this change. The server decides the month by Israel time, the guest browser by its own clock. A guest's earlier months are copied into a new account. Database: 010_monthly_history.sql, only adds a table.
@@ -201,6 +205,8 @@ Built 30 Dec 2026. A chat screen that answers from the user's own data with the 
 - Connecting an external AI later needs the team's approval of cost and privacy first.
 
 Updated 30 Dec 2026: typed questions also cover where most money goes, spending in one category, when a goal is reached, and a purchase with its price, checked like the home page's tool. Matching stays by words, with no AI service.
+
+Updated 31 Dec 2026: a round button in the corner of every screen of the app opens the assistant.
 
 ## D26 (Proposed): saving challenges and badges
 
