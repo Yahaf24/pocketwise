@@ -1,14 +1,14 @@
 // The sound of reaching the goal: a warm fanfare, soft drums, applause, coins and far-off fireworks.
 // Nothing sudden or loud: every sound eases in, so it never startles.
-// Made in the browser (Web Audio), so there is no audio file. Off when the user turns celebrations off.
+// Made in the browser (Web Audio), so there is no audio file. Off when the user turns sounds off.
 
-import { celebrationsEnabled } from "./motion-settings.js";
+import { soundsEnabled } from "./motion-settings.js";
 
 const LENGTH_SECONDS = 5.2;
 
 export function celebrationSound() {
   const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-  if (!Audio || !celebrationsEnabled()) return;
+  if (!Audio || !soundsEnabled()) return;
   try {
     play(new Audio());
   } catch {
