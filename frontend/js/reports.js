@@ -8,7 +8,8 @@ import { byCategory, categoryChanges, change, compareCategories, filterItems, in
   monthSeries, monthSummary, periodItems, periodRange, previousRange, spendingOf, total }
   from "./reports-data.js";
 
-import { shekels, signedShekels, toCsv } from "./reports-export.js";
+import { toXlsx } from "./reports-export.js";
+import { reportPdf } from "./reports-pdf.js";
 import { setUpMonthEditor } from "./month-editor.js";
 
 const $ = (id) => document.getElementById(id);
@@ -170,7 +171,7 @@ function renderHistory(months, thisMonth, correct) {
   }));
 }
 export function setUpReports(getState, today, saveMonth) {
-  let shown = null; // what the report holds now, for the Excel file
+  let shown = null; // what the report holds now, for the files
   const correct = setUpMonthEditor(() => getState().gifts, saveMonth);
 
   const period = () => {
@@ -210,7 +211,7 @@ export function setUpReports(getState, today, saveMonth) {
     const record = isMonth && !isCurrent ? all.find((m) => m.from === from) : null; // a month that is over
     const once = inRange(oneTime, range), saved = inRange(contributions, range);
     const items = periodItems(kind, range, { expenses, oneTime }, all, today());
-    shown = { from, to, items, saved, months, compared };
+    shown = { from, to, items, saved, months, compared, summary: null };
     $("report-range").textContent = `${showDate(from)} – ${showDate(to)}`;
     $("report-note").textContent = isCurrent ? t("כולל ההוצאות החודשיות וההוצאות החד-פעמיות של החודש.")
       : record ? t("כולל ההוצאות הקבועות כפי שנשמרו לאותו חודש, וההוצאות החד-פעמיות שלו.")
@@ -235,6 +236,7 @@ export function setUpReports(getState, today, saveMonth) {
     if (isCurrent || record) {
       const fixed = record ? record.expenses : expenses;
       const s = monthSummary({ income: monthIncome, expenses: fixed, oneTime, contributions, plan: record ? null : plan }, from);
+      shown.summary = { income: s.income, left: s.left, planned: record ? null : s.planned };
       $("report-summary").replaceChildren(...pairs([[t("הכנסות"), money(s.income)], [t("הוצאות"), money(s.spent)],
         [t("חיסכון בפועל"), money(s.saved)],
         // The history does not keep plans, so a past month has no planned saving to show.
@@ -273,37 +275,64 @@ export function setUpReports(getState, today, saveMonth) {
       : [el("li", "muted", t("לא נמצאו הוצאות."))]));
   }
 
-  /** Every expense and saving of the chosen period, whatever the search shows. */
-  function downloadExcel() {
-    const { from, to, items, saved, months, compared } = shown;
-    const rows = [[t("סוג"), t("תאריך"), t("שם ההוצאה"), t("קטגוריה"), t("חיונית או גמישה"), t("סכום")],
-      ...items.map((e) => [e.date ? t("חד-פעמית") : t("כל חודש"), e.date ?? e.month ?? "", e.name, categoryName(e.category),
-        e.kind === "essential" ? t("חיונית") : t("גמישה"), shekels(e.amount)]),
-      ...saved.map((s) => [t("חיסכון"), s.date, s.goal ?? "", "", "", shekels(s.amount)])];
+  /**
+   * The chosen period as tables, for both files, so they hold the same amounts. Every expense and saving of the
+   * period, whatever the search shows. Goals and the wishlist are as they are now.
+   */
+  function sheets() {
+    const { from, to, items, saved, months, compared, summary } = shown;
+    const money = (agorot) => ({ money: agorot });
+    const kindName = (e) => (e.kind === "essential" ? t("חיונית") : t("גמישה"));
+    const sum = [t("סך הכול")];
+    const list = [{ name: t("סיכום"), header: [t("פרט"), t("ערך")], rows: [
+      [t("תקופה"), `${showDate(from)} – ${showDate(to)}`],
+      [t("הוצאות בתקופה"), money(total(items))], [t("חיסכון שנרשם בתקופה"), money(total(saved))],
+      ...(summary ? [[t("הכנסות"), money(summary.income)], [t("חיסכון מתוכנן"), summary.planned === null ? t("אין נתונים") : money(summary.planned)],
+        [summary.left < 0 ? t("חסר") : t("יתרה"), money(Math.abs(summary.left))]] : [])] }];
+    const groups = byCategory(items);
+    if (groups.length) list.push({ name: t("לפי קטגוריה"), header: [t("קטגוריה"), t("סכום")],
+      rows: groups.map((g) => [categoryName(g.id), money(g.amount)]) });
+    list.push({ name: t("הוצאות"), header: [t("סוג"), t("תאריך"), t("שם ההוצאה"), t("קטגוריה"), t("חיונית או גמישה"), t("סכום")],
+      rows: [...items.map((e) => [e.date ? t("חד-פעמית") : t("כל חודש"), e.date ? { date: e.date } : e.month ?? "", e.name,
+        categoryName(e.category), kindName(e), money(e.amount)]), [...sum, "", "", "", "", money(total(items))]] });
+    if (saved.length) list.push({ name: t("חיסכון"), header: [t("תאריך"), t("יעד"), t("סכום")],
+      rows: [...saved.map((s) => [{ date: s.date }, s.goal ?? getState().goal?.name ?? "", money(s.amount)]), [...sum, "", money(total(saved))]] });
     const goals = getState().goalList ?? [];
-    if (goals.length) rows.push([], [t("יעדי חיסכון")], [t("יעד"), t("סכום היעד"), t("נחסך"), t("עד תאריך"), t("מצב")],
-      ...goals.map((g) => [g.name, shekels(g.target), shekels(g.saved), g.deadline,
-        g.saved >= g.target ? t("הושלם") : g.archived ? t("בארכיון") : t("פעיל")]));
+    if (goals.length) list.push({ name: t("יעדי חיסכון"), header: [t("יעד"), t("סכום היעד"), t("נחסך"), t("עד תאריך"), t("מצב")],
+      rows: goals.map((g) => [g.name, money(g.target), money(g.saved), g.deadline ? { date: g.deadline } : "",
+        g.saved >= g.target ? t("הושלם") : g.archived ? t("בארכיון") : t("פעיל")]) });
     const wishes = getState().wishlist ?? [];
-    if (wishes.length) rows.push([], [t("רשימת המשאלות")], [t("מוצר"), t("מחיר")], ...wishes.map((w) => [w.name, shekels(w.price)]));
-    if (months.length) rows.push([], [t("היסטוריה חודשית")],
-      [t("חודש"), t("הכנסות"), t("הוצאות קבועות"), t("הוצאות חד-פעמיות"), t("סך ההוצאות")],
-      ...months.map((m) => [m.month, shekels(m.income), shekels(m.fixed), shekels(m.once), shekels(m.spent)]),
-      [], [t("הוצאות קבועות לפי חודש")], [t("חודש"), t("שם ההוצאה"), t("קטגוריה"), t("חיונית או גמישה"), t("סכום")],
-      ...months.flatMap((m) => m.expenses.map((e) => [m.month, e.name, categoryName(e.category),
-        e.kind === "essential" ? t("חיונית") : t("גמישה"), shekels(e.amount)])));
-    if (compared) rows.push([], [t("השוואת קטגוריות בין חודשים")],
-      [t("קטגוריה"), compared.a.month, compared.b.month, t("שינוי")],
-      ...compared.rows.map((row) => [categoryName(row.id), shekels(row.now), shekels(row.before), signedShekels(row.diff)]));
+    if (wishes.length) list.push({ name: t("רשימת המשאלות"), header: [t("מוצר"), t("מחיר")], rows: wishes.map((w) => [w.name, money(w.price)]) });
+    const inPeriod = months.filter((m) => m.from >= from && periodRange("month", m.from).to <= to); // whole months only
+    if (inPeriod.length) {
+      list.push({ name: t("היסטוריה חודשית"), header: [t("חודש"), t("הכנסות"), t("הוצאות קבועות"), t("הוצאות חד-פעמיות"), t("סך ההוצאות")],
+        rows: inPeriod.map((m) => [m.month, money(m.income), money(m.fixed), money(m.once), money(m.spent)]) });
+      const fixed = inPeriod.flatMap((m) => m.expenses.map((e) => [m.month, e.name, categoryName(e.category), kindName(e), money(e.amount)]));
+      if (fixed.length) list.push({ name: t("הוצאות קבועות לפי חודש"),
+        header: [t("חודש"), t("שם ההוצאה"), t("קטגוריה"), t("חיונית או גמישה"), t("סכום")], rows: fixed });
+    }
+    if (compared?.rows.length) list.push({ name: t("השוואת קטגוריות בין חודשים"), header: [t("קטגוריה"), compared.a.month, compared.b.month, t("שינוי")],
+      rows: compared.rows.map((row) => [categoryName(row.id), money(row.now), money(row.before), money(row.diff)]) });
+    return list;
+  }
+
+  function download(bytes, type, extension) {
     const link = el("a");
-    link.href = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }));
-    link.download = `pocketwise-${from}-${to}.csv`;
+    link.href = URL.createObjectURL(new Blob([bytes], { type }));
+    link.download = `pocketwise-${shown.from}-${shown.to}.${extension}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
-  $("report-excel").addEventListener("click", downloadExcel);
-  // The browser makes the PDF: css/reports.css lays the page out for it.
-  $("report-pdf").addEventListener("click", () => print());
+  const rtl = () => document.documentElement.dir !== "ltr";
+  $("report-excel").addEventListener("click", () => download(toXlsx(sheets(), { rtl: rtl() }),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"));
+  $("report-pdf").addEventListener("click", async () => {
+    await document.fonts.ready;
+    download(reportPdf(sheets(), { title: t("דוחות"), lines: [$("report-note").textContent], rtl: rtl(),
+      printed: t("הופק בתאריך {date}", { date: showDate(today()) }), font: getComputedStyle(document.body).fontFamily,
+      show: (v) => (v.date ? showDate(v.date) : formatMoney(v.money)) }), "application/pdf", "pdf");
+  });
+  // Printing from the browser's own menu still works: css/reports.css lays the page out for it.
   let closed = []; // the history opens for the PDF, and closes again after it
   addEventListener("afterprint", () => { for (const details of closed) details.open = false; });
   addEventListener("beforeprint", () => {

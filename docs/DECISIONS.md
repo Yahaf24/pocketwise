@@ -168,6 +168,8 @@ Updated 29 Dec 2026: the report can be saved as PDF through the browser's print 
 
 Updated 29 Dec 2026: month comparison, a six-month chart, changes by category and short insights. They use one-time expenses and savings only, the data that has dates. A month before the first record is "no data", not zero. Insights are fixed sentences filled from the numbers, in the calm tone of D19, with no advice about investing.
 
+Updated 31 Dec 2026: both files download directly. Excel is a real XLSX (numbers and dates as such, right to left in Hebrew and Arabic) and replaces the CSV. The PDF is drawn on a canvas, so the browser lays out right-to-left text, and holds its pages as pictures: its text can't be selected or searched. Both are built from the same tables, with the chosen period's data. No library.
+
 ## D22 (Proposed): monthly history of income and fixed expenses
 
 Built 29 Dec 2026. For each month the app keeps the monthly income and the fixed (monthly) expenses as they were. Any change updates the current month only; earlier months are never changed or removed, also when an expense is edited or deleted later. One-time expenses keep their own date and are not copied. A month with no change carries the record before it, and the reports say so. Nothing is filled in for months before the first record, which starts the first time the app is opened after this change. The server decides the month by Israel time, the guest browser by its own clock. A guest's earlier months are copied into a new account. Database: 010_monthly_history.sql, only adds a table.

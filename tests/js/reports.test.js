@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compareCategories, mergeHistory, periodItems, spendingOf, monthHistory, byCategory, categoryChanges, change, filterItems, inRange, insights, monthSeries, monthSpending, monthSummary, periodRange, previousRange }
   from "../../frontend/js/reports-data.js";
-import { shekels, signedShekels, toCsv } from "../../frontend/js/reports-export.js";
+import { shekels, signedShekels, toXlsx } from "../../frontend/js/reports-export.js";
+import { toPdf, wrap } from "../../frontend/js/reports-pdf.js";
 
 test("week from Sunday, month and year, and the period before each", () => {
   assert.deepEqual(periodRange("week", "2026-12-29"), { from: "2026-12-27", to: "2027-01-02" });
@@ -64,7 +65,39 @@ test("insights come only from what was recorded", () => {
 });
 test("the Excel file: exact amounts, quoted text, and typed text is never a formula", () => {
   assert.deepEqual([shekels(5), shekels(12345), shekels(100000000)], ["0.05", "123.45", "1000000.00"]);
-  assert.equal(toCsv([["a,b", 'say "hi"', "=1+1", "@x", "שם"]]), '\uFEFF"a,b","say ""hi""",\'=1+1,\'@x,שם\r\n');
+  const file = new TextDecoder().decode(toXlsx([{ name: "דוח", header: ["שם", "סכום", "תאריך"],
+    rows: [['=1+1 <"&">', { money: 12345 }, { date: "2026-12-31" }], ["مصروف", { money: -150 }, ""]] }]));
+  assert.ok(file.startsWith("PK"));
+  assert.match(file, /rightToLeft="1"/);
+  assert.match(file, /<sheet name="דוח"/);
+  assert.match(file, /t="inlineStr"><is><t xml:space="preserve">=1\+1 &lt;&quot;&amp;&quot;&gt;<\/t>/);
+  assert.doesNotMatch(file, /<f>/);
+  assert.match(file, /<c r="B2" s="2"><v>123\.45<\/v>/);
+  assert.match(file, /<c r="C2" s="3"><v>46387<\/v>/);
+  assert.match(file, /<c r="B3" s="2"><v>-1\.50<\/v>/);
+  assert.match(file, /مصروف/);
+});
+test("sheet names that are too long or repeated still make a valid workbook", () => {
+  const sheet = (name) => ({ name, header: ["a"], rows: [] });
+  const file = new TextDecoder().decode(toXlsx([sheet("a/b"), sheet("a b"), sheet("x".repeat(40))], { rtl: false }));
+  assert.match(file, /<sheet name="a b"/);
+  assert.match(file, /<sheet name="a b 2"/);
+  assert.match(file, new RegExp(`<sheet name="${"x".repeat(28)}"`));
+  assert.doesNotMatch(file, /rightToLeft/);
+});
+test("the PDF file: a page for each picture, and offsets that point at the objects", () => {
+  const text = new TextDecoder("latin1").decode(toPdf([new Uint8Array([255, 216, 255, 217]), new Uint8Array([255, 216, 0, 217])]));
+  assert.ok(text.startsWith("%PDF-1.4"));
+  assert.match(text, /\/Count 2 /);
+  const xref = Number(/startxref\n(\d+)/.exec(text)[1]);
+  assert.equal(text.indexOf("xref\n0 9"), xref);
+  [...text.slice(xref).matchAll(/(\d{10}) 00000 n/g)].forEach((m, i) => assert.ok(text.startsWith(`${i + 1} 0 obj`, Number(m[1]))));
+});
+test("PDF lines wrap, and a long word is cut without losing letters", () => {
+  const measure = (s) => s.length;
+  assert.deepEqual(wrap("aa bb cc", 5, measure), ["aa bb", "cc"]);
+  assert.deepEqual(wrap("abcdefg", 3, measure), ["abc", "def", "g"]);
+  assert.deepEqual(wrap("", 3, measure), [""]);
 });
 test("month history: fixed and one-time apart, quiet months carried, nothing before the first record", () => {
   const history = [{ month: "2026-10", income: 1000, expenses: [{ amount: 300 }] }, { month: "2026-12", income: 2000, expenses: [] }];
@@ -94,5 +127,5 @@ test("the history reaches the reports: a past month, a year, the chart, categori
 
 test("a negative difference stays a number in Excel", () => {
   assert.equal(signedShekels(-150), "-1.50");
-  assert.equal(toCsv([["-1.50", "-1+1"]]), "\uFEFF-1.50,'-1+1\r\n");
+
 });
